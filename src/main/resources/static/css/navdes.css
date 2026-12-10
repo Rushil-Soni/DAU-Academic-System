@@ -70,7 +70,8 @@
     padding: 8px 12px;
     border-radius: 6px;
     transition: all 0.2s ease;
-    background: none;
+    /* background: none; */
+    background: rgba(255,255,255,0.15);
     border: none;
     cursor: pointer;
 }

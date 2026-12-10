@@ -22,6 +22,21 @@ public interface GradeService {
     Long createGradeModificationRequest(Long facultyId, Long tcrid, Long examTypeId, String requestDesc,
             List<StudentGradeDTO> studentGrades);
 
+    /**
+     * Directly applies grade modifications on behalf of an administrator, updating final grades
+     * in {@code ec2.egcrstt1} and logging an immediately {@code Approved} request and detail records
+     * in {@code ec2.grademodrequests} and {@code ec2.grademodrequestdetails} without 2-stage approval.
+     *
+     * @param adminId       the user ID of the logged-in administrator
+     * @param tcrid         the term-course identifier
+     * @param examTypeId    the examination type identifier
+     * @param requestDesc   description or audit note for the modification
+     * @param studentGrades list of student grade updates (filtered by {@code selectedForUpdate})
+     * @return the generated grade modification request ID
+     */
+    Long applyAdminGradeModification(Long adminId, Long tcrid, Long examTypeId, String requestDesc,
+            List<StudentGradeDTO> studentGrades);
+
     String getTermName(Long termId);
 
     String getCourseName(Long courseId);
