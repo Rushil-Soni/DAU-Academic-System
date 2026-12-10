@@ -106,6 +106,23 @@ public interface TermCoursesRepository extends JpaRepository<TermCourses, Long> 
             @Param("facultyId") Long facultyId
     );
 
+    /**
+     * Finds all active term courses offered in the specified term,
+     * with course, term, and assigned faculty user associations eagerly fetched.
+     *
+     * @param trmid the database identifier of the term
+     * @return a list of active {@link TermCourses} ordered by course code ascending
+     */
+    @Query("SELECT t FROM TermCourses t " +
+            "JOIN FETCH t.course c " +
+            "JOIN FETCH t.term tm " +
+            "LEFT JOIN FETCH t.user u " +
+            "WHERE t.tcrtrmid = :trmid " +
+            "AND t.tcrrowstate > 0 " +
+            "AND c.crsrowstate > 0 " +
+            "ORDER BY c.crscode ASC")
+    List<TermCourses> findActiveCoursesByTermId(@Param("trmid") Long trmid);
+
     @Query(value = """
         SELECT
             t.*,

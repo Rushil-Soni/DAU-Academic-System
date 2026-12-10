@@ -55,7 +55,7 @@ public class GradeController {
     public String viewGrades(@RequestParam Long tcrid, HttpSession session, ModelMap model) {
         TermCourses tc = termCourseRepository.findById(tcrid).orElse(null);
         if (tc == null) {
-            return "redirect:/faculty/dashboard";
+            return resolveDashboardRedirect(session);
         }
 
         Long crsid = tc.getTcrcrsid();
@@ -77,6 +77,12 @@ public class GradeController {
     @GetMapping("/upload-options")
     public String showUploadOptions(@RequestParam Long tcrid, ModelMap model) {
         model.addAttribute("tcrid", tcrid);
+        TermCourses tc = termCourseRepository.findById(tcrid).orElse(null);
+        if (tc != null) {
+            model.addAttribute("TermName", gradeService.getTermName(tc.getTcrtrmid()));
+            model.addAttribute("CourseName", gradeService.getCourseName(tc.getTcrcrsid()));
+            model.addAttribute("FacultyName", resolveFacultyName(tc));
+        }
         return "faculty_v2/upload_options";
     }
 
@@ -89,7 +95,7 @@ public class GradeController {
 
         if (tc == null) {
             redirectAttributes.addFlashAttribute("error", "Invalid course selected.");
-            return "redirect:/faculty/dashboard";
+            return resolveDashboardRedirect(session);
         }
 
         Long examTypeId = 1L;
@@ -97,7 +103,7 @@ public class GradeController {
         if (gradeService.gradesAlreadyUploaded(tcrid, examTypeId)) {
             redirectAttributes.addFlashAttribute("error",
                     "Grades have already been uploaded for this course. Re-upload is not allowed. Please use the grade modification process if changes are required.");
-            return "redirect:/faculty/dashboard";
+            return resolveDashboardRedirect(session);
         }
 
         session.setAttribute("TCRID", tcrid);
@@ -120,20 +126,20 @@ public class GradeController {
 
         if (crsid == null || trmid == null || examTypeId == null || tcrid == null) {
             redirectAttributes.addFlashAttribute("error", "Session expired or incomplete course context.");
-            return "redirect:/faculty/dashboard";
+            return resolveDashboardRedirect(session);
         }
 
         if (gradeService.gradesAlreadyUploaded(tcrid, examTypeId)) {
             redirectAttributes.addFlashAttribute("error",
                     "Grades have already been uploaded for this course. Re-upload is not allowed. Please use the grade modification process if changes are required.");
-            return "redirect:/faculty/dashboard";
+            return resolveDashboardRedirect(session);
         }
 
         List<StudentGradeDTO> registeredStudents = gradeService.getRegisteredStudentsForCourse(tcrid);
         if (registeredStudents.isEmpty()) {
             redirectAttributes.addFlashAttribute("error",
                     "No registered students found for this course. Grade entry cannot be opened.");
-            return "redirect:/faculty/dashboard";
+            return resolveDashboardRedirect(session);
         }
 
         StudentGradeDTOWrapper gradeForm = new StudentGradeDTOWrapper();
@@ -141,6 +147,7 @@ public class GradeController {
 
         model.addAttribute("TermName", gradeService.getTermName(trmid));
         model.addAttribute("CourseName", gradeService.getCourseName(crsid));
+        model.addAttribute("FacultyName", resolveFacultyName(termCourseRepository.findById(tcrid).orElse(null)));
         model.addAttribute("grades", gradeService.getAllGrades());
         model.addAttribute("gradeForm", gradeForm);
 
@@ -157,13 +164,13 @@ public class GradeController {
 
         if (tcrid == null || examTypeId == null) {
             redirectAttributes.addFlashAttribute("error", "Session expired or incomplete context.");
-            return "redirect:/faculty/dashboard";
+            return resolveDashboardRedirect(session);
         }
 
         if (gradeService.gradesAlreadyUploaded(tcrid, examTypeId)) {
             redirectAttributes.addFlashAttribute("error",
                     "Grades have already been uploaded for this course. Re-upload is not allowed. Please use the grade modification process if changes are required.");
-            return "redirect:/faculty/dashboard";
+            return resolveDashboardRedirect(session);
         }
 
         List<StudentGradeDTO> gradesToProcess = gradeWrapper.getGradesList().stream()
@@ -188,7 +195,7 @@ public class GradeController {
         redirectAttributes.addFlashAttribute("success",
                 "Grades uploaded successfully for " + validation.getValidCount() + " registered student(s).");
 
-        return "redirect:/faculty/dashboard";
+        return resolveDashboardRedirect(session);
     }
 
     @PostMapping("/uploadcsv")
@@ -276,7 +283,7 @@ public class GradeController {
     public String prepareUpdate(@RequestParam Long tcrid, HttpSession session) {
         TermCourses tc = termCourseRepository.findById(tcrid).orElse(null);
         if (tc == null) {
-            return "redirect:/faculty/dashboard";
+            return resolveDashboardRedirect(session);
         }
 
         session.setAttribute("TCRID", tcrid);
@@ -293,7 +300,7 @@ public class GradeController {
         Long trmid = (Long) session.getAttribute("TRMID");
         Long examTypeId = (Long) session.getAttribute("examTypeId");
         if (crsid == null || trmid == null || examTypeId == null) {
-            return "redirect:/faculty/dashboard";
+            return resolveDashboardRedirect(session);
         }
 
         List<StudentGradeDTO> studentGrades = gradeService.getStudentGrades(crsid, trmid, examTypeId,
@@ -303,8 +310,10 @@ public class GradeController {
 
         StudentGradeDTOWrapper gradeForm = new StudentGradeDTOWrapper();
         gradeForm.setGradesList(studentGrades);
+        Long tcrid = currentTcrid(session);
         model.addAttribute("TermName", gradeService.getTermName(trmid));
         model.addAttribute("CourseName", gradeService.getCourseName(crsid));
+        model.addAttribute("FacultyName", tcrid == null ? "Not Assigned" : resolveFacultyName(termCourseRepository.findById(tcrid).orElse(null)));
         model.addAttribute("grades", gradeService.getAllGrades());
         model.addAttribute("gradeForm", gradeForm);
         return "faculty_v2/modify_grade";
@@ -334,15 +343,17 @@ public class GradeController {
         Long trmid = (Long) session.getAttribute("TRMID");
         Long examTypeId = (Long) session.getAttribute("examTypeId");
         if (crsid == null || trmid == null || examTypeId == null) {
-            return "redirect:/faculty/dashboard";
+            return resolveDashboardRedirect(session);
         }
 
         StudentGradeDTOWrapper gradeForm = new StudentGradeDTOWrapper();
         gradeForm.setGradesList(gradeService.getStudentGrades(crsid, trmid, examTypeId, List.of("I")).stream()
                 .filter(dto -> "I".equalsIgnoreCase(dto.getGrade()))
                 .collect(Collectors.toList()));
+        Long tcrid = currentTcrid(session);
         model.addAttribute("TermName", gradeService.getTermName(trmid));
         model.addAttribute("CourseName", gradeService.getCourseName(crsid));
+        model.addAttribute("FacultyName", tcrid == null ? "Not Assigned" : resolveFacultyName(termCourseRepository.findById(tcrid).orElse(null)));
         model.addAttribute("grades", gradeService.getAllGrades());
         model.addAttribute("gradeForm", gradeForm);
         return "faculty_v2/revise_IGrade";
@@ -362,7 +373,7 @@ public class GradeController {
         Long trmid = (Long) session.getAttribute("TRMID");
         Long facultyId = currentUserId(session);
         if (crsid == null || trmid == null || facultyId == null) {
-            return "redirect:/faculty/dashboard";
+            return resolveDashboardRedirect(session);
         }
 
         Long resolvedTcrid = tcrid == null ? termCourseRepository.findTcridByCrsidAndTrmid(crsid, trmid) : tcrid;
@@ -459,5 +470,39 @@ public class GradeController {
         }
 
         return currentUser.getUID();
+    }
+
+    /**
+     * Resolves the appropriate dashboard redirect URL using {@link LoggedUser#isAdmin()} from the
+     * HTTP session, falling back to Spring Security authorities if the session attribute is absent.
+     *
+     * @param session the current HTTP session
+     * @return redirect path string
+     */
+    private String resolveDashboardRedirect(HttpSession session) {
+        LoggedUser currentUser = session == null ? null : (LoggedUser) session.getAttribute(SessionConstants.CURRENT_USER);
+        if (currentUser != null) {
+            return currentUser.isAdmin() ? "redirect:/admin/dashboard" : "redirect:/faculty/dashboard";
+        }
+        org.springframework.security.core.Authentication auth =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getAuthorities().stream().anyMatch(a -> "ADMIN".equalsIgnoreCase(a.getAuthority()))) {
+            return "redirect:/admin/dashboard";
+        }
+        return "redirect:/faculty/dashboard";
+    }
+
+    /**
+     * Resolves the display name of the faculty member assigned to a term course.
+     *
+     * @param tc the {@link TermCourses} entity
+     * @return the faculty member's full name, or {@code "Not Assigned"} if unavailable
+     */
+    private String resolveFacultyName(TermCourses tc) {
+        if (tc != null && tc.getUser() != null && tc.getUser().getUfullname() != null
+                && !tc.getUser().getUfullname().isBlank()) {
+            return tc.getUser().getUfullname();
+        }
+        return "Not Assigned";
     }
 }

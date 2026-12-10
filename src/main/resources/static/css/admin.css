@@ -1149,3 +1149,361 @@ textarea.form-control {
         align-items: flex-start;
     }
 }
+
+/*------------------------------------------------*/
+/* Terms Master List page */
+/*------------------------------------------------*/
+
+.terms-year-table {
+    margin-bottom: 0;
+}
+
+/* Academic year heading */
+.terms-year-table .academic-year-heading {
+    background-color: #eef2ff;
+    color: var(--primary-dark);
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    padding: 12px 16px;
+    border: 1px solid #e5e7eb;
+}
+
+/* Spacing between academic year tables */
+/* .terms-year-table+.terms-year-table {
+    margin-top: 40px;
+} */
+
+/* Consistent table heading alignment */
+.terms-year-table thead tr:not(:first-child) th {
+    text-align: center;
+    white-space: nowrap;
+}
+
+/* Column widths after removing Term ID */
+/* .terms-year-table th:nth-child(1),
+.terms-year-table td:nth-child(1) {
+    width: 35%;
+}
+
+.terms-year-table th:nth-child(2),
+.terms-year-table td:nth-child(2),
+.terms-year-table th:nth-child(3),
+.terms-year-table td:nth-child(3) {
+    width: 32.5%;
+} */
+
+/* Responsive spacing */
+@media (max-width: 576px) {
+
+    .terms-year-table th,
+    .terms-year-table td {
+        padding: 10px 12px;
+        font-size: 13px;
+    }
+}
+
+/* Spacing between academic year tables */
+.terms-year-group+.terms-year-group {
+    margin-top: 24px;
+}
+
+/*------------------------------------------------*/
+/* Admin Dashboard */
+/*------------------------------------------------*/
+
+/* Page Layout */
+html {
+    height: 100%;
+}
+
+/* html,
+body {
+    height: 100%;
+} */
+
+/* body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    margin: 0;
+    background: #f3f4f6;
+} */
+
+.dashboard-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    margin: 0;
+    background: #f3f4f6;
+}
+
+.dashboard-container {
+    flex: 1;
+    max-width: 1000px;
+    width: 100%;
+    padding: 0 20px;
+    /* margin: 50px auto;  */
+}
+
+/* Dashboard Alerts */
+.dashboard-alert {
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    border: 1px solid transparent;
+}
+
+.dashboard-alert-success {
+    background-color: #d1fae5;
+    color: #065f46;
+    border-color: #a7f3d0;
+}
+
+.dashboard-alert-error {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border-color: #fecaca;
+}
+
+/* Notifications Card */
+.notification-card {
+    padding: 30px 40px;
+}
+
+/* Widget Header */
+.widget-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 2px solid #f3f4f6;
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+}
+
+.notification-icon {
+    color: var(--primary-dark);
+    flex-shrink: 0;
+}
+
+.widget-title {
+    color: var(--primary-dark);
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0;
+}
+
+/* Three-column Notification Layout */
+.notification-sections {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+}
+
+/* Individual Sections */
+.notification-section {
+    padding: 18px;
+    border-radius: var(--radius-md);
+    border: 1px solid;
+    min-width: 0;
+}
+
+/* Section Headers */
+.notification-section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid;
+}
+
+.notification-section-header h2 {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 0;
+}
+
+/* Small Colored Indicator */
+.section-indicator {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+/* CURRENT - Blue */
+.current-section {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+}
+
+.current-section .notification-section-header {
+    border-color: #bfdbfe;
+}
+
+.current-section .notification-section-header h2 {
+    color: #1d4ed8;
+}
+
+.current-section .section-indicator {
+    background: #3b82f6;
+}
+
+/* COMPLETED - Green */
+.completed-section {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+}
+
+.completed-section .notification-section-header {
+    border-color: #bbf7d0;
+}
+
+.completed-section .notification-section-header h2 {
+    color: #15803d;
+}
+
+.completed-section .section-indicator {
+    background: #22c55e;
+}
+
+/* FORTHCOMING - Amber */
+.forthcoming-section {
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+
+.forthcoming-section .notification-section-header {
+    border-color: #fde68a;
+}
+
+.forthcoming-section .notification-section-header h2 {
+    color: #b45309;
+}
+
+.forthcoming-section .section-indicator {
+    background: #f59e0b;
+}
+
+/* Advanced Notification Lists Styling */
+.styled-request-list {
+    list-style: none;
+    /* We are using CSS counters for custom numbers */
+    padding: 0;
+    margin: 0;
+    counter-reset: request-counter;
+}
+
+.styled-request-list li.request-item {
+    position: relative;
+    background: rgba(255, 255, 255, 0.8);
+    /* background: #f9fafb; */
+    border: 1px solid #e5e7eb;
+    border-radius: var(--radius-sm);
+    margin-bottom: 12px;
+    transition: all 0.2s ease;
+}
+
+.styled-request-list li.request-item:hover {
+    border-color: var(--primary-light);
+    background: #ffffff;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    transform: translateY(-1px);
+}
+
+.styled-request-list li.request-item:last-child {
+    margin-bottom: 0;
+}
+
+.styled-request-list li.request-item::before {
+    counter-increment: request-counter;
+    content: counter(request-counter) ".";
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.request-link {
+    display: block;
+    /* Makes the entire box clickable */
+    padding: 14px 12px 14px 36px;
+    color: var(--text-dark);
+    text-decoration: none;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.request-link:hover {
+    color: var(--primary);
+}
+
+/* Section-specific hover and numbering colors */
+.current-section .request-item::before {
+    color: #2563eb;
+}
+
+.current-section .request-item:hover {
+    border-color: #60a5fa;
+}
+
+.completed-section .request-item::before {
+    color: #16a34a;
+}
+
+.completed-section .request-item:hover {
+    border-color: #4ade80;
+}
+
+.forthcoming-section .request-item::before {
+    color: #d97706;
+}
+
+.forthcoming-section .request-item:hover {
+    border-color: #fbbf24;
+}
+
+/* Responsive Layout */
+@media (max-width: 768px) {
+    .notification-sections {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .notification-card {
+        padding: 24px;
+    }
+}
+
+@media (max-width: 576px) {
+    .notification-card {
+        padding: 20px 16px;
+    }
+
+    .notification-section {
+        padding: 15px;
+    }
+
+    .widget-title {
+        font-size: 20px;
+    }
+}
+
+/* Empty State */
+/* .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    background: #f9fafb;
+    border-radius: var(--radius-sm);
+    border: 1px dashed #d1d5db;
+}
+
+.empty-state p {
+    color: var(--text-muted);
+    margin: 0;
+    font-style: italic;
+} */
