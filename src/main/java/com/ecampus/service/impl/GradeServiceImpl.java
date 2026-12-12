@@ -398,6 +398,109 @@ public class GradeServiceImpl implements GradeService {
         return requestId;
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Transactional
+    @Override
+    public Long applyAdminGradeModification(Long adminId, Long tcrid, Long examTypeId, String requestDesc,
+            List<StudentGradeDTO> studentGrades) {
+        List<StudentGradeDTO> selected = studentGrades == null ? List.of()
+                : studentGrades.stream().filter(StudentGradeDTO::isSelectedForUpdate).toList();
+        if (selected.isEmpty()) {
+            throw new IllegalArgumentException("At least one student must be selected.");
+        }
+
+        TermCourses termCourse = termCoursesRepository.findById(tcrid)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid term-course id: " + tcrid));
+
+        Long requestId = nextWorkId();
+        LocalDateTime now = LocalDateTime.now();
+        Timestamp nowTs = Timestamp.valueOf(now);
+
+        GradeModRequests request = new GradeModRequests();
+        request.setGmdReqId(requestId);
+        request.setGmdTcrId(tcrid.intValue());
+        request.setGmdReqDesc(firstNonBlank(requestDesc, "Admin direct grade modification"));
+        request.setGmdCreatedBy(adminId);
+        request.setGmdCreatedAt(now);
+        request.setGmdUpdatedBy(adminId);
+        request.setGmdUpdatedAt(now);
+        request.setGmdApprovalStatus("Approved");
+        request.setGmdExamTypeId(examTypeId);
+        request.setGmdReqRowState((short) 1);
+        request.setGmdIterationNo((short) 1);
+        gradeModRequestsRepository.save(request);
+
+        for (StudentGradeDTO dto : selected) {
+            List<Long> studentIds = studentsRepository.findStudentIdByInstituteId(dto.getStudentId());
+            if (studentIds.isEmpty()) {
+                throw new IllegalArgumentException("Student not found: " + dto.getStudentId());
+            }
+
+            Long studentId = studentIds.get(0);
+            Long presentGradeId = eggradm1Repository.findGradeIdByValue(dto.getGrade());
+            Long newGradeId = eggradm1Repository.findGradeIdByValue(dto.getModifiedGrade());
+            BigDecimal newGradePoint = eggradm1Repository.findGradePointByValue(dto.getModifiedGrade());
+            if (presentGradeId == null || newGradeId == null) {
+                throw new IllegalArgumentException("Invalid grade for student: " + dto.getStudentId());
+            }
+
+            GradeModRequestDetails detail = new GradeModRequestDetails();
+            detail.setGmdId(requestId);
+            detail.setGmdStdId(studentId);
+            detail.setGmdPresentGrade(presentGradeId);
+            detail.setGmdNewGrade(newGradeId);
+            detail.setGmdChangeDesc(dto.getRemarks());
+            detail.setGmdRowState((short) 1);
+            gradeModRequestDetailsRepository.save(detail);
+
+            int updated = entityManager.createNativeQuery("""
+                    UPDATE ec2.egcrstt1
+                       SET obtgr_id = :gradeId,
+                           obt_credits = :obtCredits,
+                           updat_by = :updatedBy,
+                           updat_dt = :updatedAt,
+                           row_st = '1'
+                     WHERE stud_id = :studentId
+                       AND tcrid = :tcrid
+                       AND examtype_id = :examTypeId
+                    """)
+                    .setParameter("gradeId", newGradeId)
+                    .setParameter("obtCredits", newGradePoint)
+                    .setParameter("updatedBy", adminId)
+                    .setParameter("updatedAt", nowTs)
+                    .setParameter("studentId", studentId)
+                    .setParameter("tcrid", tcrid)
+                    .setParameter("examTypeId", examTypeId)
+                    .executeUpdate();
+
+            if (updated == 0) {
+                entityManager.createNativeQuery("""
+                        INSERT INTO ec2.egcrstt1
+                            (stud_id, tcrid, examtype_id, obtgr_id, obt_mks, obt_credits,
+                             crst_field1, creat_by, creat_dt, updat_by, updat_dt, row_st, crsid)
+                        VALUES
+                            (:studentId, :tcrid, :examTypeId, :gradeId, NULL, :obtCredits,
+                             NULL, :createdBy, :createdAt, :updatedBy, :updatedAt, '1', :crsid)
+                        """)
+                        .setParameter("studentId", studentId)
+                        .setParameter("tcrid", tcrid)
+                        .setParameter("examTypeId", examTypeId)
+                        .setParameter("gradeId", newGradeId)
+                        .setParameter("obtCredits", newGradePoint)
+                        .setParameter("createdBy", adminId)
+                        .setParameter("createdAt", nowTs)
+                        .setParameter("updatedBy", adminId)
+                        .setParameter("updatedAt", nowTs)
+                        .setParameter("crsid", termCourse.getTcrcrsid())
+                        .executeUpdate();
+            }
+        }
+
+        return requestId;
+    }
+
     @Override
     public Map<String, Long> getGradeDistribution(Long crsid, Long trmid, Long examTypeId) {
         List<StudentGradeDTO> grades = getStudentGrades(crsid, trmid, examTypeId,
@@ -525,8 +628,12 @@ public class GradeServiceImpl implements GradeService {
     }
 
     private Long nextWorkId() {
-        Number max = (Number) entityManager.createNativeQuery("SELECT COALESCE(MAX(work_id), 0) FROM ec2.work_trail")
-                .getSingleResult();
+        Number max = (Number) entityManager.createNativeQuery("""
+                SELECT GREATEST(
+                    COALESCE((SELECT MAX(work_id) FROM ec2.work_trail), 0),
+                    COALESCE((SELECT MAX(gmdreq_id) FROM ec2.grademodrequests), 0)
+                )
+                """).getSingleResult();
         return max.longValue() + 1L;
     }
 

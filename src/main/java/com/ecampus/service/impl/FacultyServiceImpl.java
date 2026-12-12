@@ -3,9 +3,6 @@ package com.ecampus.service.impl;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
-// import org.springframework.data.domain.Page;
-// import org.springframework.data.domain.PageRequest;
-// import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.ecampus.model.AcademicYears;
@@ -59,13 +56,12 @@ public class FacultyServiceImpl implements FacultyService {
     }
 
     @Override
-public List<Users> getAllFaculties() {
-    return userRepository.findAllFacultyList(); // see repo method below
-}
+    public List<Users> getAllFaculties() {
+        return userRepository.findAllFacultyList();
+    }
 
-@Override
-public List<Users> searchFaculties(String keyword) {
-    return userRepository.searchFacultyList(keyword);
-}
-
+    @Override
+    public List<Users> searchFaculties(String keyword) {
+        return userRepository.searchFacultyList(keyword);
+    }
 }
