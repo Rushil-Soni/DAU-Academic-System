@@ -1,10 +1,6 @@
 package com.ecampus.controller.admin;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,13 +29,10 @@ public class SpecifyOpenForController {
 
     @Autowired
     private SpecifyOpenForService OpenForService;
-    
+
     @GetMapping
-    public String bchAndprg(@RequestParam("termId") Long currTermId, Model model){
-
-        // Long currTermId = TermRepo.findMaxTrmid();
+    public String bchAndprg(@RequestParam("termId") Long currTermId, Model model) {
         List<String> programs = SchemeDetailsRepo.findProgramsByTrm(currTermId);
-
         List<String> batches = BatchRepo.findBatchesByTrmId(currTermId);
 
         model.addAttribute("programs", programs);
@@ -51,27 +44,41 @@ public class SpecifyOpenForController {
     @GetMapping("/getBatches")
     @ResponseBody
     public List<String> getBatches(@RequestParam String prgname, @RequestParam Long currTermId) {
-        // Long currTermId = TermRepo.findMaxTrmid();
-        
-        // Finding the batches for the selected program from the dropdown to display in the batches dropdown
         return BatchRepo.findBatchBySplnTrm(prgname, currTermId);
-        //return SchemeDetailsRepo.findProgramsByBatch(bchname); 
     }
 
     @PostMapping("/load")
-    public String loadData(@RequestParam String batch, 
-                           @RequestParam String program, 
-                           @RequestParam Long termId, 
+    public String loadData(@RequestParam String batch,
+                           @RequestParam String program,
+                           @RequestParam Long termId,
                            Model model) {
-        
         prepareCourseData(batch, program, termId, model);
-
-        
         model.addAttribute("selectedBatch", batch);
         model.addAttribute("selectedProgram", program);
         model.addAttribute("selectedTermId", termId);
+        return "admin/openfor :: coursesSection";
+    }
 
-        return "admin/openfor :: coursesSection"; 
+    @PostMapping("/assignCore")
+    public String assignCoreCourseSections(@RequestParam String batch,
+                                           @RequestParam String program,
+                                           @RequestParam Long termId,
+                                           @RequestParam Long tcrid,
+                                           @RequestParam(value = "sections", required = false) List<String> sections,
+                                           Model model) {
+        try {
+            Long BchId = resolveBatchId(batch, program);
+            OpenForService.assignSectionsToBatch(termId, BchId, tcrid, sections, null, null);
+            model.addAttribute("fragmentSuccess", "Assigned course section(s) to batch successfully.");
+        } catch (Exception ex) {
+            model.addAttribute("fragmentError", ex.getMessage());
+        }
+
+        prepareCourseData(batch, program, termId, model);
+        model.addAttribute("selectedBatch", batch);
+        model.addAttribute("selectedProgram", program);
+        model.addAttribute("selectedTermId", termId);
+        return "admin/openfor :: coursesSection";
     }
 
     @PostMapping("/chooseElective")
@@ -83,24 +90,31 @@ public class SpecifyOpenForController {
                                  @RequestParam Long ctpid,
                                  Model model) {
 
-        Long SchemeId = OpenForService.getSchemeIdFromSplName(program);
-        Long SplId = OpenForService.getSplIdFromSplName(program);
-        Long BchId = OpenForService.getBchIdFromBchSchSpl(batch, SchemeId, SplId);
+        Long BchId = resolveBatchId(batch, program);
 
-        List<TermCourseAvailableFor> courses = OpenForService.getCrsForBch(termId,BchId);
-        
-        List<TermCourseAvailableFor> coursesNULL = courses.stream()
-                .filter(c -> c.getTcaelectivetype() == null)
-                .collect(Collectors.toList());
+        List<TermCourses> termElectives = OpenForService.getTermCoursesByTerm(termId).stream()
+                .filter(tc -> "ELECTIVE".equalsIgnoreCase(tc.getCrstype()))
+                .toList();
+        Map<Long, List<TermCoursesSections>> sectionsByTcrId = OpenForService.getTermSectionsMap(termId);
 
-        model.addAttribute("courses", coursesNULL);
+        List<TermCourseAvailableFor> existingForBatch = OpenForService.getAllCrsForBch(termId, BchId);
+        Map<Long, String> existingSummaryByTcrId = new HashMap<>();
+        for (TermCourseAvailableFor tca : existingForBatch) {
+            String sec = (tca.getSection() == null || tca.getSection().isBlank()) ? "X" : tca.getSection().trim().toUpperCase(Locale.ROOT);
+            String tag = "Sec " + sec + (tca.getTcaelectivetype() != null ? " (" + tca.getTcaelectivetype() + ")" : " (Uncategorized)");
+            existingSummaryByTcrId.merge(tca.getTcatcrid(), tag, (a, b) -> a + ", " + b);
+        }
+
+        model.addAttribute("termElectives", termElectives);
+        model.addAttribute("sectionsByTcrId", sectionsByTcrId);
+        model.addAttribute("existingSummaryByTcrId", existingSummaryByTcrId);
         model.addAttribute("batch", batch);
         model.addAttribute("program", program);
         model.addAttribute("termId", termId);
         model.addAttribute("electiveCode", electiveCode);
         model.addAttribute("electiveName", electiveName);
         model.addAttribute("ctpid", ctpid);
-        
+
         return "admin/chooseElective";
     }
 
@@ -110,17 +124,45 @@ public class SpecifyOpenForController {
                                @RequestParam Long termId,
                                @RequestParam String electiveCode,
                                @RequestParam Long ctpid,
+                               @RequestParam(value = "secSelection", required = false) List<String> secSelections,
                                @RequestParam(value = "selectedTcaIds", required = false) List<Long> selectedTcaIds,
                                RedirectAttributes redirectAttributes) {
-        
-        if (selectedTcaIds != null) {
-            OpenForService.updateElectiveType(selectedTcaIds, electiveCode, ctpid);
+
+        try {
+            Long BchId = resolveBatchId(batch, program);
+            int savedCount = 0;
+
+            if (secSelections != null && !secSelections.isEmpty()) {
+                Map<Long, List<String>> secsByTcrId = new LinkedHashMap<>();
+                for (String token : secSelections) {
+                    if (token == null || !token.contains("|")) continue;
+                    String[] parts = token.split("\\|", 2);
+                    Long tcrid = Long.parseLong(parts[0].trim());
+                    String sec = parts[1].trim();
+                    secsByTcrId.computeIfAbsent(tcrid, k -> new ArrayList<>()).add(sec);
+                }
+                for (Map.Entry<Long, List<String>> entry : secsByTcrId.entrySet()) {
+                    OpenForService.assignSectionsToBatch(termId, BchId, entry.getKey(), entry.getValue(), electiveCode, ctpid);
+                    savedCount++;
+                }
+            } else if (selectedTcaIds != null && !selectedTcaIds.isEmpty()) {
+                OpenForService.updateElectiveType(selectedTcaIds, electiveCode, ctpid);
+                savedCount = selectedTcaIds.size();
+            }
+
+            if (savedCount > 0) {
+                redirectAttributes.addFlashAttribute("success", "Saved elective course section mapping(s) for " + electiveCode + ".");
+            } else {
+                redirectAttributes.addFlashAttribute("info", "No course sections were selected.");
+            }
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
         }
 
         redirectAttributes.addAttribute("batch", batch);
         redirectAttributes.addAttribute("program", program);
         redirectAttributes.addAttribute("termId", termId);
-        
+
         return "redirect:/admin/openfor/reload";
     }
 
@@ -129,24 +171,23 @@ public class SpecifyOpenForController {
                              @RequestParam(value = "program", required = false) String program,
                              @RequestParam(value = "termId", required = false) Long currTermId,
                              Model model) {
-        // Re-setup initial dropdowns
-        // Long currTermId = TermRepo.findMaxTrmid();
         List<String> programs = SchemeDetailsRepo.findProgramsByTrm(currTermId);
         model.addAttribute("programs", programs);
         model.addAttribute("currTermId", currTermId);
 
-        // Pre-set the view with data
-        prepareCourseData(batch, program, currTermId, model);
+        if (program != null && !program.isBlank() && currTermId != null) {
+            model.addAttribute("batches", BatchRepo.findBatchBySplnTrm(program, currTermId));
+        }
 
-        // IMPORTANT: Populate these so the "Add Course" links work after reload
-        model.addAttribute("selectedBatch", batch);
-        model.addAttribute("selectedProgram", program);
-        model.addAttribute("selectedTermId", currTermId);
+        if (batch != null && !batch.isBlank() && program != null && !program.isBlank() && currTermId != null) {
+            prepareCourseData(batch, program, currTermId, model);
+            model.addAttribute("selectedBatch", batch);
+            model.addAttribute("selectedProgram", program);
+            model.addAttribute("selectedTermId", currTermId);
+            model.addAttribute("preSelectedBatch", batch);
+            model.addAttribute("preSelectedProgram", program);
+        }
 
-        // For the Javascript window.onload
-        model.addAttribute("preSelectedBatch", batch);
-        model.addAttribute("preSelectedProgram", program);
-        
         return "admin/openfor";
     }
 
@@ -155,11 +196,9 @@ public class SpecifyOpenForController {
                              String program,
                              Long termId,
                              RedirectAttributes redirectAttributes) {
-                                
         redirectAttributes.addAttribute("batch", batch);
         redirectAttributes.addAttribute("program", program);
         redirectAttributes.addAttribute("termId", termId);
-
         return "redirect:/admin/openfor/reload";
     }
 
@@ -170,16 +209,13 @@ public class SpecifyOpenForController {
                               @RequestParam String program,
                               @RequestParam Long termId,
                               Model model) {
-        
-        // Call service to update seats
         OpenForService.updateTcaSeats(tcaId, seats);
-        
-        // Standard fragment refresh logic
+        model.addAttribute("fragmentSuccess", "Updated seat capacity for entry #" + tcaId + ".");
+
         prepareCourseData(batch, program, termId, model);
         model.addAttribute("selectedBatch", batch);
         model.addAttribute("selectedProgram", program);
         model.addAttribute("selectedTermId", termId);
-
         return "admin/openfor :: coursesSection";
     }
 
@@ -190,16 +226,11 @@ public class SpecifyOpenForController {
                              @RequestParam String program,
                              @RequestParam Long termId,
                              Model model) {
-        
-        // Call service to update slot
         OpenForService.updateTermCourseSlot(tcrid, slot);
-        
-        // Standard fragment refresh logic
         prepareCourseData(batch, program, termId, model);
         model.addAttribute("selectedBatch", batch);
         model.addAttribute("selectedProgram", program);
         model.addAttribute("selectedTermId", termId);
-
         return "admin/openfor :: coursesSection";
     }
 
@@ -209,21 +240,28 @@ public class SpecifyOpenForController {
                                @RequestParam String program,
                                @RequestParam Long termId,
                                Model model) {
-        
-        System.out.println("Removing now:" + tcaId + " " + batch + " " + program + " " + termId);
+        try {
+            OpenForService.removeTcaEntry(tcaId);
+            model.addAttribute("fragmentSuccess", "Removed course availability entry #" + tcaId + ".");
+        } catch (Exception ex) {
+            model.addAttribute("fragmentError", ex.getMessage());
+        }
 
-        // Set the elective type to null for this specific record
-        OpenForService.updateElectiveType(List.of(tcaId), null, null);
-        
-        // Prepare the updated data for the fragment
         prepareCourseData(batch, program, termId, model);
-        
-        // Provide the variables needed for the "Add Course" links in the fragment
         model.addAttribute("selectedBatch", batch);
         model.addAttribute("selectedProgram", program);
         model.addAttribute("selectedTermId", termId);
-
         return "admin/openfor :: coursesSection";
+    }
+
+    private Long resolveBatchId(String batch, String program) {
+        Long SchemeId = OpenForService.getSchemeIdFromSplName(program);
+        Long SplId = OpenForService.getSplIdFromSplName(program);
+        Long BchId = OpenForService.getBchIdFromBchSchSpl(batch, SchemeId, SplId);
+        if (BchId == null) {
+            throw new IllegalArgumentException("Batch not found for program '" + program + "', batch '" + batch + "'.");
+        }
+        return BchId;
     }
 
     private void prepareCourseData(String batch, String program, Long termId, Model model) {
@@ -231,42 +269,56 @@ public class SpecifyOpenForController {
         Long SplId = OpenForService.getSplIdFromSplName(program);
         Long BchId = OpenForService.getBchIdFromBchSchSpl(batch, SchemeId, SplId);
 
-        List<TermCourseAvailableFor> courses = OpenForService.getCrsForBch(termId,BchId);
+        List<TermCourseAvailableFor> allTca = BchId != null
+                ? OpenForService.getAllCrsForBch(termId, BchId)
+                : Collections.emptyList();
 
-        if(courses.isEmpty()){
-            OpenForService.addTCAfromTCR(termId,BchId);
-            //courses = OpenForService.getCrsForBch(termId,BchId);
+        List<TermCourses> allTermCourses = OpenForService.getTermCoursesByTerm(termId);
+        Map<Long, List<TermCoursesSections>> sectionsByTcrId = OpenForService.getTermSectionsMap(termId);
+
+        Map<Long, String> slotSummaryByTcaId = new HashMap<>();
+        List<TermCourseAvailableFor> coreOpenForList = new ArrayList<>();
+        List<TermCourseAvailableFor> electiveTcaList = new ArrayList<>();
+
+        for (TermCourseAvailableFor tca : allTca) {
+            slotSummaryByTcaId.put(tca.getTcaid(), OpenForService.formatSlotSummaryForTca(tca, sectionsByTcrId));
+            TermCourses tc = tca.getTermCourse();
+            if (tc != null && "ELECTIVE".equalsIgnoreCase(tc.getCrstype())) {
+                electiveTcaList.add(tca);
+            } else {
+                coreOpenForList.add(tca);
+            }
         }
 
-        Long semNo = OpenForService.getSemNoByBchTrm(batch,termId);
+        List<TermCourses> termCoreCourses = allTermCourses.stream()
+                .filter(tc -> !"ELECTIVE".equalsIgnoreCase(tc.getCrstype()))
+                .toList();
 
-        // List of Code + Name like {('ICTE','ICT Elective'), ('TE','Technical Elective'), ('SE','Science Electives'), ...}
+        Long semNo = OpenForService.getSemNoByBchTrm(batch, termId);
         List<Object[]> electiveType = OpenForService.getTypeElectBySchSplSem(SchemeId, SplId, semNo);
         electiveType.sort(Comparator.comparing(o -> ((String) o[0])));
 
-        // Group the courses by their Code i.e. ICTE, TE, ...(Handling nulls by mapping them to a "NULL" string)
-        Map<String, List<TermCourseAvailableFor>> groupedByCode = courses.stream()
-            .collect(Collectors.groupingBy(
-                c -> c.getTcaelectivetype() == null ? "NULL" : c.getTcaelectivetype()
-            ));
+        Map<String, List<TermCourseAvailableFor>> groupedByCode = electiveTcaList.stream()
+                .collect(Collectors.groupingBy(
+                        c -> c.getTcaelectivetype() == null ? "NULL" : c.getTcaelectivetype()
+                ));
 
-        // Create the final map that links the full ElectiveType (Code + Name) to the List
-        // We use LinkedHashMap to preserve the order found in electiveType
         Map<Object[], List<TermCourseAvailableFor>> finalCoursesMap = new LinkedHashMap<>();
-
         for (Object[] type : electiveType) {
             String code = (String) type[0];
-            // Get the list from our grouping, or an empty list if no courses match
             List<TermCourseAvailableFor> matches = groupedByCode.getOrDefault(code, new ArrayList<>());
             finalCoursesMap.put(type, matches);
         }
 
-        // Add the NULL entries as a separate category
         List<TermCourseAvailableFor> coursesNULL = groupedByCode.getOrDefault("NULL", new ArrayList<>());
 
-
+        model.addAttribute("coreOpenForList", coreOpenForList);
+        model.addAttribute("termCoreCourses", termCoreCourses);
+        model.addAttribute("sectionsByTcrId", sectionsByTcrId);
+        model.addAttribute("slotSummaryByTcaId", slotSummaryByTcaId);
         model.addAttribute("electiveGroupedMap", finalCoursesMap);
         model.addAttribute("coursesNULL", coursesNULL);
+        model.addAttribute("semNo", semNo);
+        model.addAttribute("selectedBchId", BchId);
     }
-
 }

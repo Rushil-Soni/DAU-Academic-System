@@ -1,5 +1,7 @@
 package com.ecampus.dto;
 
+import java.util.List;
+
 public record TermCourseEditDTO(
         Long tcrid,
         Long tcrcrsid,
@@ -7,8 +9,15 @@ public record TermCourseEditDTO(
         String crstitle,
         String credithours,
         Long tcrmarks,
-        Long tcrfacultyid,
-        String facultyName,
-        Long tcrslot,
-        String crstype
-) {}
+        String crstype,
+        List<SectionItem> sections
+) {
+    public record SectionItem(
+            Long tcsid,
+            String section,
+            Long slot,
+            Long tcrfacultyid,
+            String facultyName,
+            String roomNo
+    ) {}
+}
