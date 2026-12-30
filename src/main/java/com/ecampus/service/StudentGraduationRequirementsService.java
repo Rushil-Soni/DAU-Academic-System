@@ -49,6 +49,9 @@ public class StudentGraduationRequirementsService {
     private Egcrstt1Repository egcrstt1Repo;
 
     @Autowired
+    private Eggradm1Repository eggradm1Repo;
+
+    @Autowired
     private TermCoursesRepository termCoursesRepo;
 
     @Autowired
@@ -153,6 +156,8 @@ public class StudentGraduationRequirementsService {
      * Builds the course-type-wise overall graduation progress for a student.
      */
     public List<OverallCourseTypeProgressDTO> buildOverallProgress(Long stdid, Long schemeId, Long splid) {
+        // Automatically optimize and convert courses with CPI maximization before evaluating graduation progress
+        buildCourseConversionComputation(stdid, schemeId, splid);
         // Get applicable splids: if splid==0 use [0], else use [0, splid]
         List<Long> applicableSplids = getApplicableSplids(splid);
 
@@ -205,6 +210,7 @@ public class StudentGraduationRequirementsService {
      */
     @Transactional
     public void updateCourseTypeConversion(Long stdid, Long schemeId, Long splid, Long srcid, Long newCtpid) {
+        /* OLD CODE (Manual Dropdown Conversion Validation):
         CourseConversionComputation computation = buildCourseConversionComputation(stdid, schemeId, splid);
         CourseConversionComputedCourse target = computation.courseBySrcId().get(srcid);
         if (target == null) {
@@ -216,7 +222,9 @@ public class StudentGraduationRequirementsService {
         if (!target.optionCtpidSet().contains(newCtpid)) {
             throw new IllegalArgumentException("Selected course type is not allowed for this course.");
         }
+        */
 
+        // Automatic conversion is active; manual update allows authorized administrative or student override:
         StudentRegistrationCourses src = studentRegCoursesRepo.findBySrcid(srcid)
                 .orElseThrow(() -> new IllegalArgumentException("Student course record not found."));
 
@@ -291,6 +299,28 @@ public class StudentGraduationRequirementsService {
                     .add(rule.getAllowedCtpid());
         }
 
+        // Grade master lookup to resolve numeric grade points and letters
+        Map<Long, Eggradm1> gradeMasterById = eggradm1Repo.findAll().stream()
+                .collect(Collectors.toMap(Eggradm1::getGradId, g -> g, (l, r) -> l));
+
+        Map<Long, Eggradm1> bestGradeByTcr = new HashMap<>();
+        for (Map.Entry<Long, List<Egcrstt1>> entry : gradesByTcr.entrySet()) {
+            Eggradm1 best = null;
+            for (Egcrstt1 g : entry.getValue()) {
+                if (g.getObtgrId() != null && g.getObtgrId() != 5L && g.getObtgrId() != 8L) {
+                    Eggradm1 gm = gradeMasterById.get(g.getObtgrId());
+                    if (gm != null) {
+                        if (best == null || (gm.getGradPt() != null && (best.getGradPt() == null || gm.getGradPt().compareTo(best.getGradPt()) > 0))) {
+                            best = gm;
+                        }
+                    }
+                }
+            }
+            if (best != null) {
+                bestGradeByTcr.put(entry.getKey(), best);
+            }
+        }
+
         List<WorkingCourse> workingCourses = new ArrayList<>();
         for (StudentRegistrationCourses src : regCourses) {
             Long tcrid = src.getSrctcrid();
@@ -299,7 +329,7 @@ public class StudentGraduationRequirementsService {
             }
 
             Long origCtpid = src.getOrigCtpid();
-            Long currCtpid = src.getCurrCtpid() != null ? src.getCurrCtpid() : origCtpid;
+            Long currCtpid = origCtpid != null ? origCtpid : src.getCurrCtpid();
             if (currCtpid == null) {
                 continue;
             }
@@ -314,9 +344,15 @@ public class StudentGraduationRequirementsService {
                 continue;
             }
 
-            workingCourses.add(new WorkingCourse(src, termCourse, course, origCtpid, currCtpid));
+            BigDecimal credits = safeDecimal(course.getCrscreditpoints());
+            Eggradm1 grad = bestGradeByTcr.get(tcrid);
+            String gradeLt = grad != null ? grad.getGradLt() : "-";
+            BigDecimal gradePt = grad != null && grad.getGradPt() != null ? grad.getGradPt() : BigDecimal.ZERO;
+
+            workingCourses.add(new WorkingCourse(src, termCourse, course, origCtpid, currCtpid, credits, gradeLt, gradePt));
         }
 
+        /* OLD CODE (Manual Dropdown Conversion Logic):
         Map<Long, Long> totalByCurrentCtpid = workingCourses.stream()
                 .collect(Collectors.groupingBy(WorkingCourse::currentCtpid, Collectors.counting()));
 
@@ -334,7 +370,229 @@ public class StudentGraduationRequirementsService {
 
         Map<Long, CourseConversionComputedCourse> computedBySrcId = new HashMap<>();
         for (WorkingCourse wc : workingCourses) {
-            CourseConversionTypeGroupDTO group = groupsByCtpid.computeIfAbsent(wc.currentCtpid(), key -> {
+            long minRequired = group.getMinCourses();
+            long currentTotal = totalByCurrentCtpid.getOrDefault(wc.currentCtpid(), 0L);
+            boolean exceedsMin = currentTotal > minRequired;
+            boolean alreadyChanged = wc.origCtpid() != null && !Objects.equals(wc.origCtpid(), wc.currentCtpid());
+            boolean hasConversionRule = wc.origCtpid() != null && allowedByOrigCtpid.containsKey(wc.origCtpid());
+            boolean dropdownEnabled = alreadyChanged || (exceedsMin && hasConversionRule);
+            // ... manual options building ...
+        }
+        */
+
+        // =========================================================================
+        // NEW CODE: Automatic Course Conversion with CPI Maximization
+        // =========================================================================
+
+        class CandidateItem {
+            final WorkingCourse wc;
+            Long currentCtpid;
+            boolean isFulfilling = true;
+
+            CandidateItem(WorkingCourse wc) {
+                this.wc = wc;
+                this.currentCtpid = wc.origCtpid() != null ? wc.origCtpid() : wc.currentCtpid();
+            }
+
+            BigDecimal getGradePt() { return wc.gradePt() != null ? wc.gradePt() : BigDecimal.ZERO; }
+            BigDecimal getCredits() { return wc.credits() != null ? wc.credits() : BigDecimal.ZERO; }
+        }
+
+        List<CandidateItem> candidates = workingCourses.stream()
+                .map(CandidateItem::new)
+                .collect(Collectors.toList());
+
+        // Step 1: Retain best courses for each specific course type by Grade Points DESC
+        Map<Long, List<CandidateItem>> byOrigCtp = candidates.stream()
+                .filter(c -> c.wc.origCtpid() != null)
+                .collect(Collectors.groupingBy(c -> c.wc.origCtpid(), LinkedHashMap::new, Collectors.toList()));
+
+        for (List<CandidateItem> list : byOrigCtp.values()) {
+            list.sort(Comparator.comparing(CandidateItem::getGradePt, Comparator.reverseOrder())
+                    .thenComparing(CandidateItem::getCredits, Comparator.reverseOrder())
+                    .thenComparing(c -> nullSafe(c.wc.course().getCrscode())));
+        }
+
+        Map<Long, List<CandidateItem>> fulfillingByCtpid = new LinkedHashMap<>();
+        List<CandidateItem> surplusCandidates = new ArrayList<>();
+
+        for (CourseTypes ct : courseTypes) {
+            Long ctpid = ct.getCtpid();
+            List<CandidateItem> list = byOrigCtp.getOrDefault(ctpid, Collections.emptyList());
+            long minCourses = safeLong(ct.getMinCourses());
+            BigDecimal minCredits = BigDecimal.valueOf(safeLong(ct.getMinCredits()));
+
+            List<CandidateItem> fulfilling = new ArrayList<>();
+            BigDecimal totalCredits = BigDecimal.ZERO;
+
+            for (CandidateItem item : list) {
+                boolean needCount = fulfilling.size() < minCourses;
+                boolean needCredits = totalCredits.compareTo(minCredits) < 0;
+
+                if (needCount || needCredits) {
+                    fulfilling.add(item);
+                    totalCredits = totalCredits.add(item.getCredits());
+                    item.isFulfilling = true;
+                    item.currentCtpid = ctpid;
+                } else {
+                    item.isFulfilling = false;
+                    surplusCandidates.add(item);
+                }
+            }
+            fulfillingByCtpid.put(ctpid, fulfilling);
+        }
+
+        for (CandidateItem item : candidates) {
+            if (item.wc.origCtpid() == null || !courseTypeById.containsKey(item.wc.origCtpid())) {
+                item.isFulfilling = false;
+                surplusCandidates.add(item);
+            }
+        }
+
+        // Step 2: Between surplus courses, consider greater Grade Points first (e.g. D(8) before E(7))
+        surplusCandidates.sort(Comparator.comparing(CandidateItem::getGradePt, Comparator.reverseOrder())
+                .thenComparing(CandidateItem::getCredits, Comparator.reverseOrder()));
+
+        Map<Long, BigDecimal> creditsByCtpid = new HashMap<>();
+        for (Map.Entry<Long, List<CandidateItem>> entry : fulfillingByCtpid.entrySet()) {
+            BigDecimal sum = entry.getValue().stream()
+                    .map(CandidateItem::getCredits)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            creditsByCtpid.put(entry.getKey(), sum);
+        }
+
+        // Step 3: Phase A - Deficit Filling (fulfill within min/max credits)
+        List<CandidateItem> remainingSurplus = new ArrayList<>();
+        for (CandidateItem surplus : surplusCandidates) {
+            Long origCtpid = surplus.wc.origCtpid();
+            Set<Long> allowedTargets = origCtpid != null && allowedByOrigCtpid.containsKey(origCtpid) ? allowedByOrigCtpid.get(origCtpid) : Collections.emptySet();
+
+            Long chosenDeficitTarget = null;
+            for (Long targetCtpid : allowedTargets) {
+                CourseTypes targetCt = courseTypeById.get(targetCtpid);
+                if (targetCt == null) continue;
+
+                List<CandidateItem> targetFulfilling = fulfillingByCtpid.computeIfAbsent(targetCtpid, k -> new ArrayList<>());
+                long targetMinCourses = safeLong(targetCt.getMinCourses());
+                BigDecimal targetMinCredits = BigDecimal.valueOf(safeLong(targetCt.getMinCredits()));
+                long targetMaxCourses = safeLong(targetCt.getMaxCourses());
+                BigDecimal targetMaxCredits = BigDecimal.valueOf(safeLong(targetCt.getMaxCredits()));
+
+                boolean hasCountDeficit = targetFulfilling.size() < targetMinCourses;
+                BigDecimal currentCred = creditsByCtpid.getOrDefault(targetCtpid, BigDecimal.ZERO);
+                boolean hasCreditDeficit = currentCred.compareTo(targetMinCredits) < 0;
+
+                if (hasCountDeficit || hasCreditDeficit) {
+                    boolean fitsCount = targetMaxCourses <= 0 || (targetFulfilling.size() + 1 <= targetMaxCourses);
+                    boolean fitsCredits = targetMaxCredits.compareTo(BigDecimal.ZERO) <= 0 
+                            || (currentCred.add(surplus.getCredits()).compareTo(targetMaxCredits) <= 0);
+
+                    if (fitsCount && fitsCredits) {
+                        chosenDeficitTarget = targetCtpid;
+                        break;
+                    }
+                }
+            }
+
+            if (chosenDeficitTarget != null) {
+                surplus.currentCtpid = chosenDeficitTarget;
+                surplus.isFulfilling = true;
+                fulfillingByCtpid.get(chosenDeficitTarget).add(surplus);
+                creditsByCtpid.put(chosenDeficitTarget, creditsByCtpid.getOrDefault(chosenDeficitTarget, BigDecimal.ZERO).add(surplus.getCredits()));
+            } else {
+                remainingSurplus.add(surplus);
+            }
+        }
+
+        // Step 4: Phase B - Grade-Upgrade Displacement for CPI Maximization
+        // If an allowed target already met min count, but surplus course has a higher grade
+        // than the weakest course currently fulfilling the target, displace that weaker course!
+        for (CandidateItem surplus : remainingSurplus) {
+            Long origCtpid = surplus.wc.origCtpid();
+            Set<Long> allowedTargets = origCtpid != null && allowedByOrigCtpid.containsKey(origCtpid) ? allowedByOrigCtpid.get(origCtpid) : Collections.emptySet();
+
+            Long bestUpgradeTarget = null;
+            CandidateItem weakestTargetCourse = null;
+            BigDecimal maxGradeGain = BigDecimal.ZERO;
+
+            for (Long targetCtpid : allowedTargets) {
+                CourseTypes targetCt = courseTypeById.get(targetCtpid);
+                if (targetCt == null) continue;
+
+                List<CandidateItem> targetFulfilling = fulfillingByCtpid.getOrDefault(targetCtpid, Collections.emptyList());
+                if (targetFulfilling.isEmpty()) continue;
+
+                BigDecimal targetMinCredits = BigDecimal.valueOf(safeLong(targetCt.getMinCredits()));
+                BigDecimal targetMaxCredits = BigDecimal.valueOf(safeLong(targetCt.getMaxCredits()));
+
+                // Find weakest fulfilling course in target
+                CandidateItem weakest = targetFulfilling.stream()
+                        .min(Comparator.comparing(CandidateItem::getGradePt))
+                        .orElse(null);
+
+                if (weakest != null && surplus.getGradePt().compareTo(weakest.getGradePt()) > 0) {
+                    BigDecimal gain = surplus.getGradePt().subtract(weakest.getGradePt());
+
+                    // Check if replacing weakest with surplus keeps target credits within min/max bounds
+                    BigDecimal currentCred = creditsByCtpid.getOrDefault(targetCtpid, BigDecimal.ZERO);
+                    BigDecimal newCred = currentCred.subtract(weakest.getCredits()).add(surplus.getCredits());
+
+                    boolean creditsSatisfied = newCred.compareTo(targetMinCredits) >= 0;
+                    boolean creditsNotExceedMax = targetMaxCredits.compareTo(BigDecimal.ZERO) <= 0 || newCred.compareTo(targetMaxCredits) <= 0;
+
+                    if (creditsSatisfied && creditsNotExceedMax && gain.compareTo(maxGradeGain) > 0) {
+                        maxGradeGain = gain;
+                        bestUpgradeTarget = targetCtpid;
+                        weakestTargetCourse = weakest;
+                    }
+                }
+            }
+
+            if (bestUpgradeTarget != null && weakestTargetCourse != null) {
+                surplus.currentCtpid = bestUpgradeTarget;
+                surplus.isFulfilling = true;
+
+                weakestTargetCourse.isFulfilling = false;
+                fulfillingByCtpid.get(bestUpgradeTarget).remove(weakestTargetCourse);
+                fulfillingByCtpid.get(bestUpgradeTarget).add(surplus);
+
+                BigDecimal currentCred = creditsByCtpid.getOrDefault(bestUpgradeTarget, BigDecimal.ZERO);
+                creditsByCtpid.put(bestUpgradeTarget, currentCred.subtract(weakestTargetCourse.getCredits()).add(surplus.getCredits()));
+            }
+        }
+
+        // Step 5: Persist automatic conversions to database (curr_ctpid in studentregistrationcourses)
+        List<StudentRegistrationCourses> toSave = new ArrayList<>();
+        for (CandidateItem item : candidates) {
+            if (!Objects.equals(item.wc.src().getCurrCtpid(), item.currentCtpid)) {
+                item.wc.src().setCurrCtpid(item.currentCtpid);
+                toSave.add(item.wc.src());
+            }
+        }
+        if (!toSave.isEmpty()) {
+            studentRegCoursesRepo.saveAll(toSave);
+        }
+
+        // Step 6: Assemble groups & DTOs for view/display
+        Map<Long, Long> totalByCurrentCtpid = candidates.stream()
+                .collect(Collectors.groupingBy(c -> c.currentCtpid, Collectors.counting()));
+
+        Map<Long, CourseConversionTypeGroupDTO> groupsByCtpid = new LinkedHashMap<>();
+        for (CourseTypes ct : courseTypes) {
+            CourseConversionTypeGroupDTO group = new CourseConversionTypeGroupDTO();
+            group.setCtpid(ct.getCtpid());
+            group.setCtpcode(ct.getCtpcode());
+            group.setCtpname(ct.getCtpname());
+            group.setCrscat(ct.getCrscat());
+            group.setMinCourses(safeLong(ct.getMinCourses()));
+            group.setTotalCourses(totalByCurrentCtpid.getOrDefault(ct.getCtpid(), 0L));
+            groupsByCtpid.put(ct.getCtpid(), group);
+        }
+
+        Map<Long, CourseConversionComputedCourse> computedBySrcId = new HashMap<>();
+        for (CandidateItem item : candidates) {
+            WorkingCourse wc = item.wc;
+            CourseConversionTypeGroupDTO group = groupsByCtpid.computeIfAbsent(item.currentCtpid, key -> {
                 CourseConversionTypeGroupDTO dynamic = new CourseConversionTypeGroupDTO();
                 dynamic.setCtpid(key);
                 CourseTypes extraType = courseTypesRepo.findById(key).orElse(null);
@@ -352,67 +610,37 @@ public class StudentGraduationRequirementsService {
                 return dynamic;
             });
 
-            long minRequired = group.getMinCourses();
-            long currentTotal = totalByCurrentCtpid.getOrDefault(wc.currentCtpid(), 0L);
-            boolean exceedsMin = currentTotal > minRequired;
-            boolean alreadyChanged = wc.origCtpid() != null && !Objects.equals(wc.origCtpid(), wc.currentCtpid());
-            boolean hasConversionRule = wc.origCtpid() != null && allowedByOrigCtpid.containsKey(wc.origCtpid());
-
-            LinkedHashSet<Long> optionCtpids = new LinkedHashSet<>();
-            if (wc.origCtpid() != null) {
-                optionCtpids.add(wc.origCtpid());
-            }
-            if (wc.origCtpid() != null) {
-                optionCtpids.addAll(allowedByOrigCtpid.getOrDefault(wc.origCtpid(), new LinkedHashSet<>()));
-            }
-            optionCtpids.add(wc.currentCtpid());
-
-            boolean dropdownEnabled = alreadyChanged || (exceedsMin && hasConversionRule);
-
-            List<CourseTypeOptionDTO> optionDtos = new ArrayList<>();
-            for (Long optionCtpid : optionCtpids) {
-                if (optionCtpid == null) {
-                    continue;
-                }
-                CourseTypes optionType = courseTypeById.get(optionCtpid);
-                if (optionType == null) {
-                    optionType = courseTypesRepo.findById(optionCtpid).orElse(null);
-                    if (optionType != null) {
-                        courseTypeById.put(optionCtpid, optionType);
-                    }
-                }
-                String optionCode = optionType != null && optionType.getCtpcode() != null
-                        ? optionType.getCtpcode()
-                        : ("CTP-" + optionCtpid);
-                optionDtos.add(new CourseTypeOptionDTO(optionCtpid, optionCode));
-            }
-
-            CourseTypes currType = courseTypeById.get(wc.currentCtpid());
+            CourseTypes currType = courseTypeById.get(item.currentCtpid);
             CourseTypes origType = wc.origCtpid() != null ? courseTypeById.get(wc.origCtpid()) : null;
+            boolean alreadyChanged = wc.origCtpid() != null && !Objects.equals(wc.origCtpid(), item.currentCtpid);
 
             CourseConversionCourseDTO courseDto = new CourseConversionCourseDTO();
             courseDto.setSrcid(wc.src().getSrcid());
             courseDto.setTcrid(wc.termCourse().getTcrid());
             courseDto.setOrigCtpid(wc.origCtpid());
-            courseDto.setCurrCtpid(wc.currentCtpid());
+            courseDto.setCurrCtpid(item.currentCtpid);
             courseDto.setOrigCtpcode(origType != null ? origType.getCtpcode() : null);
-            courseDto.setCurrCtpcode(currType != null ? currType.getCtpcode() : ("CTP-" + wc.currentCtpid()));
+            courseDto.setCurrCtpcode(currType != null ? currType.getCtpcode() : ("CTP-" + item.currentCtpid));
             courseDto.setCrscode(wc.course().getCrscode());
             courseDto.setCrsname(wc.course().getCrsname());
             courseDto.setCreditHours(formatCreditHours(wc.course()));
-            courseDto.setDropdownEnabled(dropdownEnabled);
+            courseDto.setGradeLt(wc.gradeLt());
+            courseDto.setGradePt(wc.gradePt());
+            courseDto.setFulfillingRequirement(item.isFulfilling);
+            courseDto.setDropdownEnabled(false); // Dropdown disabled in automated algorithm
             courseDto.setChangedFromOriginal(alreadyChanged);
-            courseDto.setOptions(optionDtos);
+            courseDto.setOptions(Collections.emptyList());
 
             group.getCourses().add(courseDto);
             computedBySrcId.put(wc.src().getSrcid(),
-                    new CourseConversionComputedCourse(courseDto.isDropdownEnabled(), optionCtpids));
+                    new CourseConversionComputedCourse(false, Collections.emptySet()));
         }
 
         List<CourseConversionTypeGroupDTO> groups = groupsByCtpid.values().stream()
                 .peek(group -> group.getCourses().sort(Comparator
-                        .comparing((CourseConversionCourseDTO c) -> nullSafe(c.getCrscode()))
-                        .thenComparing(c -> nullSafe(c.getCrsname()))))
+                        .comparing(CourseConversionCourseDTO::isFulfillingRequirement, Comparator.reverseOrder())
+                        .thenComparing(CourseConversionCourseDTO::getGradePt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(c -> nullSafe(c.getCrscode()))))
                 .collect(Collectors.toList());
 
         return new CourseConversionComputation(groups, computedBySrcId);
@@ -575,7 +803,10 @@ public class StudentGraduationRequirementsService {
                                  TermCourses termCourse,
                                  Courses course,
                                  Long origCtpid,
-                                 Long currentCtpid) {
+                                 Long currentCtpid,
+                                 BigDecimal credits,
+                                 String gradeLt,
+                                 BigDecimal gradePt) {
     }
 
     private record CourseConversionComputedCourse(boolean dropdownEnabled, Set<Long> optionCtpidSet) {

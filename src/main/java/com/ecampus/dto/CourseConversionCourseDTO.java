@@ -1,5 +1,6 @@
 package com.ecampus.dto;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,6 +18,11 @@ public class CourseConversionCourseDTO {
     private boolean dropdownEnabled;
     private boolean changedFromOriginal;
     private List<CourseTypeOptionDTO> options = new ArrayList<>();
+
+    // NEW FIELDS: Grade information & fulfillment status for automatic conversion & CPI optimization
+    private String gradeLt;
+    private BigDecimal gradePt;
+    private boolean fulfillingRequirement = true;
 
     public Long getSrcid() {
         return srcid;
@@ -108,6 +114,30 @@ public class CourseConversionCourseDTO {
 
     public List<CourseTypeOptionDTO> getOptions() {
         return options;
+    }
+
+    public String getGradeLt() {
+        return gradeLt;
+    }
+
+    public void setGradeLt(String gradeLt) {
+        this.gradeLt = gradeLt;
+    }
+
+    public BigDecimal getGradePt() {
+        return gradePt;
+    }
+
+    public void setGradePt(BigDecimal gradePt) {
+        this.gradePt = gradePt;
+    }
+
+    public boolean isFulfillingRequirement() {
+        return fulfillingRequirement;
+    }
+
+    public void setFulfillingRequirement(boolean fulfillingRequirement) {
+        this.fulfillingRequirement = fulfillingRequirement;
     }
 
     public void setOptions(List<CourseTypeOptionDTO> options) {

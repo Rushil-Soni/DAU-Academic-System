@@ -63,6 +63,9 @@ public class StudentRegistrationCourses {
     @Column(name = "curr_ctpid")
     private Long currCtpid;
 
+    @Column(name = "section", length = 2)
+    private String section;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "orig_ctpid", insertable = false, updatable = false)
     private CourseTypes originalCourseType;
@@ -122,4 +125,7 @@ public class StudentRegistrationCourses {
 
     public CourseTypes getOriginalCourseType() { return originalCourseType; }
     public CourseTypes getCurrentCourseType() { return currentCourseType; }
+
+    public String getSection() { return section; }
+    public void setSection(String section) { this.section = section; }
 }

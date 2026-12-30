@@ -105,6 +105,12 @@ public class Students {
     @Column(name = "EMGRADRID")
     private Long emrgAdrId;
 
+    @Column(name = "section_institute", length = 2)
+    private String sectionInstitute;
+
+    @Column(name = "section_program", length = 2)
+    private String sectionProgram;
+
     private String stdemail;
 
 
@@ -222,5 +228,11 @@ public class Students {
 
     public String getStdbldgrp() { return stdbldgrp; }
     public void setStdbldgrp(String stdbldgrp) { this.stdbldgrp = stdbldgrp; }
+
+    public String getSectionInstitute() { return sectionInstitute; }
+    public void setSectionInstitute(String sectionInstitute) { this.sectionInstitute = sectionInstitute; }
+
+    public String getSectionProgram() { return sectionProgram; }
+    public void setSectionProgram(String sectionProgram) { this.sectionProgram = sectionProgram; }
 
 }

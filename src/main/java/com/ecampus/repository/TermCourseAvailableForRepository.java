@@ -15,6 +15,12 @@ public interface TermCourseAvailableForRepository extends JpaRepository<TermCour
     @Query(value = "SELECT * FROM ec2.termcourseavailablefor tca WHERE tca.tcabchid = :tcabchid AND tca.tcatcrid IN (SELECT tc.tcrid FROM ec2.termcourses tc WHERE tc.crstype = 'ELECTIVE' AND tc.tcrtrmid = :tcrtrmid)", nativeQuery = true)
     List<TermCourseAvailableFor> getCrsByBch(@Param("tcrtrmid") Long tcrtrmid, @Param("tcabchid") Long tcabchid);
 
+    @Query(value = "SELECT tca.* FROM ec2.termcourseavailablefor tca JOIN ec2.termcourses tc ON tc.tcrid = tca.tcatcrid WHERE tca.tcabchid = :tcabchid AND tc.tcrtrmid = :tcrtrmid ORDER BY tc.crstype NULLS LAST, tca.tcatcrid, UPPER(TRIM(COALESCE(tca.section, 'X')))", nativeQuery = true)
+    List<TermCourseAvailableFor> findAllByTermAndBatch(@Param("tcrtrmid") Long tcrtrmid, @Param("tcabchid") Long tcabchid);
+
+    @Query(value = "SELECT * FROM ec2.termcourseavailablefor tca WHERE tca.tcatcrid = :tcrid AND tca.tcabchid = :bchid ORDER BY UPPER(TRIM(COALESCE(tca.section, 'X')))", nativeQuery = true)
+    List<TermCourseAvailableFor> findAllByTcridAndBchid(@Param("tcrid") Long tcrid, @Param("bchid") Long bchid);
+
     @Query(value = "SELECT MAX(tca.tcaid) FROM ec2.termcourseavailablefor tca", nativeQuery = true)
     Long findMaxTcaid();
 

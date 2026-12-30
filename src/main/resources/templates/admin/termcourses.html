@@ -59,6 +59,12 @@
                                    class="btn btn-sm btn-outline-secondary">Edit Term Courses</a>
                                 <a th:href="@{/admin/openfor(termId=${termIdMap[academicYearEntry.key][termEntry.key]})}" 
                                    class="btn btn-sm btn-outline-secondary">Specify Open For</a>
+                                <a th:href="@{/admin/slots/validation-report(termId=${termIdMap[academicYearEntry.key][termEntry.key]})}" 
+                                   class="btn btn-sm btn-outline-info ms-1">Slot Validation Report</a>
+                                <a th:href="@{/admin/slots/printable-schedule(termId=${termIdMap[academicYearEntry.key][termEntry.key]})}" 
+                                   class="btn btn-sm btn-outline-dark ms-1">Printable Slot Schedule</a>
+                                <a th:href="@{/admin/timetable(termId=${termIdMap[academicYearEntry.key][termEntry.key]})}" 
+                                   class="btn btn-sm btn-outline-primary ms-1">Timetable</a>
                             </div>
                         </div>
                     </th>
