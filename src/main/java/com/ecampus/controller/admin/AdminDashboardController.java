@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,7 +25,15 @@ public class AdminDashboardController {
     private UserRepository userRepo;
 
     @GetMapping("/dashboard")
-    public String dashboard() {
+    public String dashboard(@RequestParam(required = false) String denied,
+                            @RequestParam(required = false) String viewOnly,
+                            Model model) {
+        if (denied != null && !denied.isBlank()) {
+            model.addAttribute("rbacError", "Access Denied: Your admin role does not have permission to access " + denied + ".");
+        }
+        if (viewOnly != null && !viewOnly.isBlank()) {
+            model.addAttribute("rbacWarning", "Read-Only Restriction: Your admin role only has VIEW permission for " + viewOnly + ". Edit/Write actions are blocked.");
+        }
         return "admin-dashboard";
     }
 

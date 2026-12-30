@@ -21,7 +21,14 @@
     <div th:replace="~{fragments/navbar :: navbar}"></div>
 
     <div class="container main-content">
-        <h2 class="section-title">Programs</h2>
+        <div class="d-flex justify-content-between align-items-center">
+            <h2 class="section-title">Programs</h2>
+            <span th:if="${@adminPerm.isViewOnly('MENU-08')}" class="badge bg-warning text-dark">Read-Only Mode (VIEW)</span>
+        </div>
+
+        <div th:if="${@adminPerm.isViewOnly('MENU-08')}" class="alert alert-warning py-2">
+            You have <strong>VIEW-ONLY</strong> access to Programs (MENU-08). Add, Edit, and Archive actions are disabled.
+        </div>
 
         <div th:if="${success}" class="alert-success" id="flashMessage">
             <span th:text="${success}"></span>
@@ -29,7 +36,7 @@
 
         <div class="table-container">
             <div class="top-actions" style="margin-bottom: 20px;">
-                <a th:href="@{/admin/programs/add}"> <button class="btn">Add New Program</button> </a>
+                <a th:if="${@adminPerm.canEdit('MENU-08')}" th:href="@{/admin/programs/add}"> <button class="btn">Add New Program</button> </a>
                 <!-- <a th:href="@{/admin/programs/add}" class="btn">Add New Program</a> -->
 
                 <!-- <a href="#" class="btn-outline">View Archived Programs</a> -->
@@ -64,10 +71,12 @@
                                     <a th:href="@{/admin/programs/{id}/view (id=${program.prgid})}"
                                         class="btn-outline btn-action">View</a>
 
-                                    <a th:href="@{/admin/programs/{id}/edit (id=${program.prgid})}"
+                                    <a th:if="${@adminPerm.canEdit('MENU-08')}"
+                                        th:href="@{/admin/programs/{id}/edit (id=${program.prgid})}"
                                         class="btn-warning btn-action">Edit</a>
 
-                                    <a th:href="@{/admin/programs/{id}/archive (id=${program.prgid})}"
+                                    <a th:if="${@adminPerm.canEdit('MENU-08')}"
+                                        th:href="@{/admin/programs/{id}/archive (id=${program.prgid})}"
                                         class="btn-danger"
                                         onclick="return confirm('Are you sure you want to archive this program? It will be hidden from the master list.');">Archive</a>
                                 </div>

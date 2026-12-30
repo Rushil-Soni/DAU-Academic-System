@@ -237,6 +237,14 @@ public class Users implements AuthUserDetails,Serializable {
             return "ADMIN";
         }
 
+        if (UserRoles.ADMIN_LIMITED.equals(this.urole)) {
+            return "ADMINLIMITED";
+        }
+
+        if (UserRoles.ADMIN_VIEWER.equals(this.urole)) {
+            return "ADMINVIEWER";
+        }
+
         if (UserRoles.REGISTRAR.equals(this.urole)) {
             return "REGISTRAR";
         }

@@ -1,5 +1,6 @@
 package com.ecampus.controller;
 
+import com.ecampus.service.AdminPermissionService;
 import com.ecampus.service.GlobalConstantsService;
 import com.ecampus.session.SessionConstants;
 import com.ecampus.util.LoggedUser;
@@ -13,9 +14,12 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 public class GlobalUserAdvice {
 
     private final GlobalConstantsService globalConstantsService;
+    private final AdminPermissionService adminPermissionService;
 
-    public GlobalUserAdvice(GlobalConstantsService globalConstantsService) {
+    public GlobalUserAdvice(GlobalConstantsService globalConstantsService,
+                            AdminPermissionService adminPermissionService) {
         this.globalConstantsService = globalConstantsService;
+        this.adminPermissionService = adminPermissionService;
     }
 
     @ModelAttribute
@@ -26,6 +30,11 @@ public class GlobalUserAdvice {
                 : (LoggedUser) session.getAttribute(SessionConstants.CURRENT_USER);
 
         model.addAttribute("currentUser", currentUser);
+        if (currentUser != null && currentUser.isAdmin()) {
+            model.addAttribute("adminRoleLabel", adminPermissionService.getCurrentAdminRoleLabel());
+            model.addAttribute("adminMenuPermissions", adminPermissionService.getAllPermissionsForCurrentUser());
+            model.addAttribute("adminMenuDefs", adminPermissionService.getAllMenuDefinitions());
+        }
         model.addAttribute(
                 "currentAcademicYearName",
                 getDisplayValue(globalConstantsService.getCurrentAcademicYearName()));
