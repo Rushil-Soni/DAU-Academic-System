@@ -35,7 +35,7 @@
 
             <div class="title-actions">
 
-                <a class="btn btn-primary" th:href="@{/admin/courses/new}">
+                <a th:if="${@adminPerm.canEdit('MENU-09')}" class="btn btn-primary" th:href="@{/admin/courses/new}">
 
                     <i class="bi bi-plus-circle"></i>
 
@@ -59,6 +59,10 @@
 
             </div>
 
+        </div>
+
+        <div th:if="${@adminPerm.isViewOnly('MENU-09')}" class="alert alert-warning py-2">
+            You have <strong>VIEW-ONLY</strong> access to Courses (MENU-09). Add, Edit, and Archive actions are disabled.
         </div>
 
         <!-- Search & Filter Toolbar -->
@@ -222,7 +226,7 @@
                             <td th:text="${course.crspracticals}"></td>
                             <td th:text="${course.crscreditpoints}"></td>
                             <td>
-                                <div class="course-actions">
+                                <div class="course-actions" th:if="${@adminPerm.canEdit('MENU-09')}">
                                     <a class="btn btn-warning btn-action"
                                         th:href="@{'/admin/courses/edit/' + ${course.crsid}}">
                                         <i class="bi bi-pencil-square"></i> Edit
@@ -233,6 +237,7 @@
                                         <i class="bi bi-archive"></i> Archive
                                     </a>
                                 </div>
+                                <span th:if="${@adminPerm.isViewOnly('MENU-09')}" class="badge bg-secondary">View Only</span>
                             </td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(coursesPage.content)}">

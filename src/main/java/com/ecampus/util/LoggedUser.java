@@ -65,12 +65,15 @@ public class LoggedUser implements Serializable {
 
         return false;
     }
-    public boolean isAdmin(){
-        if (UserRoles.ADMIN.equals(this.user.getUrole())) {
-            return true;
-        }
+    public String getRoleCode() {
+        return user.getUrole();
+    }
 
-        return false;
+    public boolean isAdmin(){
+        String role = this.user.getUrole();
+        return UserRoles.ADMIN.equals(role)
+                || UserRoles.ADMIN_LIMITED.equals(role)
+                || UserRoles.ADMIN_VIEWER.equals(role);
     }
 
 }

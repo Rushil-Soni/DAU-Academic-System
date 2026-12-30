@@ -73,9 +73,14 @@ public class AuthAutoConfiguration {
                     "/webjars/**",
                     "/favicon.ico").permitAll();
 
+            java.util.Map<String, java.util.List<String>> pathRoles = new java.util.LinkedHashMap<>();
             props.getRoleRules().forEach((role, paths) -> {
-                paths.forEach(path -> auth.requestMatchers(path).hasAuthority(role));
+                paths.forEach(path -> pathRoles
+                        .computeIfAbsent(path, k -> new java.util.ArrayList<>())
+                        .add(role));
             });
+            pathRoles.forEach((path, roles) ->
+                    auth.requestMatchers(path).hasAnyAuthority(roles.toArray(new String[0])));
 
             auth.anyRequest().authenticated();
         });
