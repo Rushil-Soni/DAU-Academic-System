@@ -40,6 +40,7 @@ import com.ecampus.repository.TermCoursesRepository;
 import com.ecampus.repository.TermsRepository;
 import com.ecampus.repository.WorkTrailRepository;
 import com.ecampus.service.GradeModificationService;
+import com.ecampus.service.FacultyScope;
 import com.ecampus.service.GradeService;
 
 import jakarta.persistence.EntityManager;
@@ -49,6 +50,9 @@ import jakarta.transaction.Transactional;
 
 @Service
 public class GradeServiceImpl implements GradeService {
+
+    @Autowired
+    private FacultyScope facultyScope;
 
     @Autowired
     private Eggradm1Repository eggradm1Repository;
@@ -96,9 +100,14 @@ public class GradeServiceImpl implements GradeService {
     }
 
     @Override
-    public List<StudentGradeDTO> getStudentGrades(Long crsid, Long trmid, Long examTypeId,
+    public List<StudentGradeDTO> getStudentGrades(Long tcrid, Long examTypeId,
             List<String> selectedGrades) {
-        Long tcrid = termCoursesRepository.findTcridByCrsidAndTrmid(crsid, trmid);
+        return applyFacultyScope(tcrid, loadStudentGrades(tcrid, examTypeId, selectedGrades));
+    }
+
+    /** All students of the offering, regardless of the viewer's sections. */
+    private List<StudentGradeDTO> loadStudentGrades(Long tcrid, Long examTypeId,
+            List<String> selectedGrades) {
         if (tcrid == null) {
             return new ArrayList<>();
         }
@@ -159,16 +168,25 @@ public class GradeServiceImpl implements GradeService {
         return grades;
     }
 
+    /** Faculty who teach only some sections of an offering see only the students of those sections. */
+    private List<StudentGradeDTO> applyFacultyScope(Long tcrid, List<StudentGradeDTO> list) {
+        Set<String> allowed = facultyScope.allowedStudentIds(tcrid);
+        if (allowed == null) {
+            return list;
+        }
+        return list.stream().filter(d -> allowed.contains(d.getStudentId())).collect(Collectors.toList());
+    }
+
     @Override
     public List<StudentGradeDTO> getRegisteredStudentsForCourse(Long tcrid) {
         if (tcrid == null) {
             return new ArrayList<>();
         }
 
-        return studentRegistrationCoursesRepository.findRegisteredStudentsForGradeUpload(tcrid)
+        return applyFacultyScope(tcrid, studentRegistrationCoursesRepository.findRegisteredStudentsForGradeUpload(tcrid)
                 .stream()
                 .map(this::toStudentGradeDTO)
-                .toList();
+                .collect(Collectors.toList()));
     }
 
     private StudentGradeDTO toStudentGradeDTO(RegisteredStudentGradeProjection row) {
@@ -348,6 +366,27 @@ public class GradeServiceImpl implements GradeService {
             throw new IllegalArgumentException("At least one student must be selected.");
         }
 
+        // Validate against the offering itself: students must be registered in THIS tcrid, and the
+        // "present grade" is read from the database, never trusted from the posted form.
+        Set<String> registeredIds = getRegisteredStudentsForCourse(tcrid).stream()
+                .map(StudentGradeDTO::getStudentId)
+                .collect(Collectors.toSet());
+        Map<String, String> currentGrades = new HashMap<>();
+        for (StudentGradeDTO existing : getStudentGrades(tcrid, examTypeId,
+                List.of("AA", "AB", "BB", "BC", "CC", "CD", "DD", "F", "I"))) {
+            currentGrades.put(existing.getStudentId(), existing.getGrade());
+        }
+        for (StudentGradeDTO dto : selected) {
+            if (!registeredIds.contains(dto.getStudentId())) {
+                throw new IllegalArgumentException(
+                        "Student " + dto.getStudentId() + " is not registered in this course offering.");
+            }
+            if (currentGrades.get(dto.getStudentId()) == null) {
+                throw new IllegalArgumentException(
+                        "No existing grade found for student " + dto.getStudentId() + " in this course offering.");
+            }
+        }
+
         Long requestId = nextWorkId();
 
         GradeModRequests request = new GradeModRequests();
@@ -379,7 +418,7 @@ public class GradeServiceImpl implements GradeService {
                 throw new IllegalArgumentException("Student not found: " + dto.getStudentId());
             }
 
-            Long presentGradeId = eggradm1Repository.findGradeIdByValue(dto.getGrade());
+            Long presentGradeId = eggradm1Repository.findGradeIdByValue(currentGrades.get(dto.getStudentId()));
             Long newGradeId = eggradm1Repository.findGradeIdByValue(dto.getModifiedGrade());
             if (presentGradeId == null || newGradeId == null) {
                 throw new IllegalArgumentException("Invalid grade for student: " + dto.getStudentId());
@@ -502,13 +541,20 @@ public class GradeServiceImpl implements GradeService {
     }
 
     @Override
-    public Map<String, Long> getGradeDistribution(Long crsid, Long trmid, Long examTypeId) {
-        List<StudentGradeDTO> grades = getStudentGrades(crsid, trmid, examTypeId,
+    public Map<String, Long> getGradeDistribution(Long tcrid, Long examTypeId) {
+        List<StudentGradeDTO> grades = getStudentGrades(tcrid, examTypeId,
                 List.of("AA", "AB", "BB", "BC", "CC", "CD", "DD", "F", "I"));
         if (grades.isEmpty()) {
             return new HashMap<>();
         }
         return grades.stream()
+                .filter(dto -> dto.getGrade() != null && !"NULL".equalsIgnoreCase(dto.getGrade()))
+                .collect(Collectors.groupingBy(StudentGradeDTO::getGrade, TreeMap::new, Collectors.counting()));
+    }
+
+    @Override
+    public Map<String, Long> getCourseGradeDistribution(Long tcrid, Long examTypeId) {
+        return loadStudentGrades(tcrid, examTypeId, List.of("AA", "AB", "BB", "BC", "CC", "CD", "DD", "F", "I")).stream()
                 .filter(dto -> dto.getGrade() != null && !"NULL".equalsIgnoreCase(dto.getGrade()))
                 .collect(Collectors.groupingBy(StudentGradeDTO::getGrade, TreeMap::new, Collectors.counting()));
     }
@@ -565,14 +611,8 @@ public class GradeServiceImpl implements GradeService {
     }
 
     @Override
-    public boolean checkIfGradesExist(Long crsid, Long trmid, Long examTypeId) {
-        Long tcrid = termCoursesRepository.findTcridByCrsidAndTrmid(crsid, trmid);
-        if (tcrid != null) {
-            return gradesAlreadyUploaded(tcrid, examTypeId);
-        }
-        return getStudentGrades(crsid, trmid, examTypeId, List.of("AA", "AB", "BB", "BC", "CC", "CD", "DD", "F", "I"))
-                .stream()
-                .anyMatch(dto -> dto.getGrade() != null && !"NULL".equalsIgnoreCase(dto.getGrade()));
+    public boolean checkIfGradesExist(Long tcrid, Long examTypeId) {
+        return gradesAlreadyUploaded(tcrid, examTypeId);
     }
 
     @Override
@@ -592,6 +632,10 @@ public class GradeServiceImpl implements GradeService {
             Students student = studentsRepository.findStudent(detail.getGmdStdId());
             dto.setStudentInstituteId(student == null ? "Unknown" : student.getStdinstid());
             dto.setGmdid(request.getGmdReqId());
+            if (request.getGmdTcrId() != null) {
+                dto.setSection(studentRegistrationCoursesRepository.findSectionByTcridAndStdid(
+                        request.getGmdTcrId().longValue(), detail.getGmdStdId()));
+            }
             dto.setPresentGradeLetter(eggradm1Repository.getGrade(detail.getGmdPresentGrade()));
             dto.setNewGradeLetter(eggradm1Repository.getGrade(detail.getGmdNewGrade()));
             dto.setRemarks(detail.getGmdChangeDesc());

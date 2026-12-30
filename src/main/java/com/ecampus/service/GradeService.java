@@ -13,9 +13,12 @@ public interface GradeService {
 
     List<Grade> getAllGrades();
 
-    Map<String, Long> getGradeDistribution(Long crsid, Long trmid, Long examTypeId);
+    Map<String, Long> getGradeDistribution(Long tcrid, Long examTypeId);
 
-    List<StudentGradeDTO> getStudentGrades(Long crsid, Long trmid, Long examTypeId, List<String> selectedGrades);
+    /** Whole-course distribution, ignoring the faculty section scope. */
+    Map<String, Long> getCourseGradeDistribution(Long tcrid, Long examTypeId);
+
+    List<StudentGradeDTO> getStudentGrades(Long tcrid, Long examTypeId, List<String> selectedGrades);
 
     void saveOrUpdateGrades(List<StudentGradeDTO> gradesList, Long tcrid, Long examTypeId);
 
@@ -51,7 +54,7 @@ public interface GradeService {
 
     boolean processRegistrarAction(Long gmdid, Long registrarId, String action);
 
-    boolean checkIfGradesExist(Long crsid, Long trmid, Long examTypeId);
+    boolean checkIfGradesExist(Long tcrid, Long examTypeId);
 
     Set<Long> getUploadedTcridSet(List<Long> tcrIds, Long examTypeId);
 

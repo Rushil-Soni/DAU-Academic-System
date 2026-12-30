@@ -1,6 +1,7 @@
 package com.ecampus.repository;
 
 import com.ecampus.model.DropdownItem;
+import com.ecampus.model.TermCourseSections;
 import com.ecampus.model.TermCourses;
 import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.Modifying;
@@ -31,14 +32,11 @@ public interface TermCoursesRepository extends JpaRepository<TermCourses, Long> 
    @Query(value = "SELECT * FROM ec2.TERMCOURSEAVAILABLEFOR tca, ec2.TERMCOURSES tc, ec2.COURSES c WHERE tca.TCAPRGID = :prgId AND tc.TCRTRMID = :trmId AND tca.TCATCRID = tc.TCRID AND tc.TCRCRSID = c.CRSID AND tc.TCRCRSID IN (SELECT tc2.TCRCRSID FROM ec2.EGCRSTT1 e, ec2.TERMCOURSES tc2 WHERE tc2.TCRID = e.TCRID AND (e.OBTGR_ID = 4 OR e.OBTGR_ID = 21 OR e.OBTGR_ID = 22) AND e.ROW_ST > '0' AND e.STUD_ID = :studentId AND tc2.TCRROWSTATE > 0 AND tc2.TCRCRSID = c.CRSID AND c.CRSROWSTATE > 0) AND tc.TCRROWSTATE > 0 AND c.CRSROWSTATE > 0 ORDER BY c.CRSNAME", nativeQuery = true)
    List<TermCourses> getGICourses(@Param("studentId") Long studentId, @Param("prgId") Long prgId, @Param("trmId") Long trmId);
 
-   @Query(value = "SELECT tc.TCRID FROM ec2.TERMCOURSES tc WHERE tc.TCRCRSID = :crsId AND tc.TCRTRMID = :trmId AND tc.TCRROWSTATE > 0", nativeQuery = true)
-   Long findTcrid(@Param("crsId") Long crsId, @Param("trmId") Long trmId);
-
    @Query(value = "SELECT MAX(tcr.TCRID) FROM ec2.TERMCOURSES tcr", nativeQuery = true)
    Long findMaxTermCourseid();
 
     @Query(value = """
-            SELECT a.ayrname as ayrname, t.trmname AS term, c.crscode AS crscode, c.crsname AS crsname, tc.crstype AS crstype, CONCAT(c.crscreditpoints, ' (', c.crslectures, ' + ', c.crstutorials, ' + ', c.crspracticals, ')') AS credithours FROM ec2.termcourses AS tc
+            SELECT a.ayrname as ayrname, t.trmname AS term, c.crscode AS crscode, c.crsname AS crsname, tc.crstype AS crstype, CONCAT(c.crscreditpoints, ' (', c.crslectures, ' + ', c.crstutorials, ' + ', c.crspracticals, ')') AS credithours, (SELECT string_agg(ts.section || COALESCE(' - ' || u.ufullname, ''), '; ' ORDER BY ts.section) FROM ec2.termcourses_sections ts LEFT JOIN ec2.users u ON u.uid = ts.tcrfacultyid WHERE ts.tcrid = tc.tcrid) AS sections FROM ec2.termcourses AS tc
             JOIN ec2.terms AS t
             ON tc.tcrtrmid=t.trmid
             JOIN ec2.academicyears AS a
@@ -51,9 +49,14 @@ public interface TermCoursesRepository extends JpaRepository<TermCourses, Long> 
 
     List<TermCourses> findByTerm_Trmid(Long termId);
 
+    /**
+     * All offerings of a course in a term, lowest tcrid first. A course can have more than one
+     * offering in a term (for example one per section), so callers must not assume a single result.
+     * Use only where the offering is not already known; grade screens work from tcrid directly.
+     */
     @Query("SELECT tc.tcrid FROM TermCourses tc " +
-            "WHERE tc.course.crsid = :crsid AND tc.term.trmid = :trmid")
-    Long findTcridByCrsidAndTrmid(@Param("crsid") Long crsid, @Param("trmid") Long trmid);
+            "WHERE tc.course.crsid = :crsid AND tc.term.trmid = :trmid ORDER BY tc.tcrid")
+    List<Long> findTcridsByCrsidAndTrmid(@Param("crsid") Long crsid, @Param("trmid") Long trmid);
 
     List<TermCourses> findByTerm_TrmidAndUser_Uid(Long trmId, Long userId);
 
@@ -102,6 +105,18 @@ public interface TermCoursesRepository extends JpaRepository<TermCourses, Long> 
             "AND t.tcrrowstate > 0 " +
             "ORDER BY t.course.crsid")
     List<TermCourses> findFacultyCoursesInTerm(
+            @Param("trmid") Long trmid,
+            @Param("facultyId") Long facultyId
+    );
+
+    /** As above, plus offerings where the faculty teaches a section (termcourses_sections). */
+    @Query("SELECT t FROM TermCourses t " +
+            "WHERE t.term.trmid = :trmid " +
+            "AND (t.tcrfacultyid = :facultyId " +
+            "     OR t.tcrid IN (SELECT s.tcrid FROM TermCourseSections s WHERE s.tcrfacultyid = :facultyId)) " +
+            "AND t.tcrrowstate > 0 " +
+            "ORDER BY t.course.crsid")
+    List<TermCourses> findFacultyCoursesInTermWithSections(
             @Param("trmid") Long trmid,
             @Param("facultyId") Long facultyId
     );
@@ -224,7 +239,7 @@ public interface TermCoursesRepository extends JpaRepository<TermCourses, Long> 
                 "AND tc.crstype = 'ELECTIVE' AND tc.tcrslot IS NOT NULL", nativeQuery = true)
     List<Object[]> findElectiveCoursesByTerm(@Param("termId") Long termId);
 
-    @Query(value = "select tcr.tcrid,tca.ctpid from ec2.termcourses tcr join ec2.courses crs on tcr.tcrcrsid=crs.crsid join ec2.termcourseavailablefor tca on tca.tcatcrid=tcr.tcrid where tca.tcabchid=:bchid and tcr.tcrtrmid=:trmid and crs.crscode=:crscode", nativeQuery = true)
+    @Query(value = "select tcr.tcrid,tca.ctpid from ec2.termcourses tcr join ec2.courses crs on tcr.tcrcrsid=crs.crsid join ec2.termcourseavailablefor tca on tca.tcatcrid=tcr.tcrid where tca.tcabchid=:bchid and tcr.tcrtrmid=:trmid and crs.crscode=:crscode and upper(trim(coalesce(tca.section,'X')))='X' order by tcr.tcrid", nativeQuery = true)
     List<Object[]> findForElectiveRegSave(@Param("bchid") Long bchid, @Param("trmid") Long trmid, @Param("crscode") String crscode);
 
     @Query(value = "select crs.crscode,crs.crsname,CONCAT(crs.crslectures, '-', crs.crstutorials, '-', crs.crspracticals, '-', crs.crscreditpoints) as ltpc,tcr.tcrid from ec2.termcourses tcr join ec2.courses crs on tcr.tcrcrsid=crs.crsid where tcr.tcrid in (:tcrids)", nativeQuery = true)

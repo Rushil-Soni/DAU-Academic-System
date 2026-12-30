@@ -33,6 +33,12 @@ public class TermCoursesController {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private TermCourseSectionsRepository sectionsRepository;
+
+    @Autowired
+    private StudentRegistrationCoursesRepository registrationCoursesRepository;
+
     // LIST TERM COURSES (DESC ORDER BY termId, then courseCode)
     @GetMapping
     public String listTermCourses(Model model) {
@@ -45,7 +51,8 @@ public class TermCoursesController {
                         (String) r[2],
                         (String) r[3],
                         (String) r[4],
-                        (String) r[5]
+                        (String) r[5],
+                        r.length > 6 ? (String) r[6] : null
                 )).toList();
 
         Map<String, Map<String, List<TermCoursesViewDTO>>> coursesByAcademicYearThenTerm =
@@ -256,6 +263,17 @@ public class TermCoursesController {
         model.addAttribute("academicYear", academicYear);
         model.addAttribute("electives", electives);
         model.addAttribute("coreAndIP", coreAndIP);
+        Map<Long, String> sectionSummaries = new HashMap<>();
+        for (TermCourseEditDTO d : coreAndIP) {
+            List<TermCourseSections> rows = sectionsRepository.findByTcridOrderBySection(d.tcrid());
+            if (!rows.isEmpty()) {
+                sectionSummaries.put(d.tcrid(), rows.stream()
+                        .map(r -> r.getSection() + (r.getTcrfacultyid() != null && facultyMap.get(r.getTcrfacultyid()) != null
+                                ? " (" + facultyMap.get(r.getTcrfacultyid()) + ")" : ""))
+                        .collect(Collectors.joining(", ")));
+            }
+        }
+        model.addAttribute("sectionSummaries", sectionSummaries);
         model.addAttribute("allCourses", allCourses);
         model.addAttribute("allFaculty", allFaculty);
         model.addAttribute("termId", termId);
@@ -284,8 +302,11 @@ public class TermCoursesController {
             Long slot = (tcrslotList != null && i < tcrslotList.size()) ? tcrslotList.get(i) : null;
 
             tc.setTcrmarks(marks);
-            tc.setTcrfacultyid(facultyId);
-            tc.setTcrslot(slot);
+            // Sectioned offerings: faculty/slot/room live in termcourses_sections (edited on the Sections page).
+            if (!sectionsRepository.existsByTcrid(tcrid)) {
+                tc.setTcrfacultyid(facultyId);
+                tc.setTcrslot(slot);
+            }
             tc.setTcrlastupdatedat(LocalDateTime.now());
 
             termCourseRepository.save(tc);
@@ -319,6 +340,156 @@ public class TermCoursesController {
         redirectAttributes.addFlashAttribute("success", "Elective course deleted successfully");
 
         return "redirect:/admin/term-courses/edit?termId=" + termId;
+    }
+
+    // SECTIONS EDITOR: slot / faculty / room per section of one offering (termcourses_sections)
+    @GetMapping("/sections")
+    public String editSections(@RequestParam("tcrid") Long tcrid, Model model, RedirectAttributes ra) {
+        TermCourses tc = termCourseRepository.findByTcrid(tcrid);
+        if (tc == null || tc.getCourse() == null) {
+            ra.addFlashAttribute("error", "Term course not found");
+            return "redirect:/admin/term-courses";
+        }
+        List<Users> allFaculty = userRepository.findAllFacultyList();
+        model.addAttribute("tc", tc);
+        model.addAttribute("course", tc.getCourse());
+        model.addAttribute("rows", sectionsRepository.findByTcridOrderBySection(tcrid));
+        model.addAttribute("allFaculty", allFaculty);
+        model.addAttribute("extraRows", List.of(1, 2, 3, 4));
+        model.addAttribute("termId", tc.getTcrtrmid());
+        return "admin/termcourse-sections";
+    }
+
+    @PostMapping("/sections/save")
+    @Transactional
+    public String saveSections(@RequestParam("tcrid") Long tcrid,
+                               @RequestParam(value = "section", required = false) List<String> sections,
+                               @RequestParam(value = "slot", required = false) List<String> slots,
+                               @RequestParam(value = "faculty", required = false) List<String> faculty,
+                               @RequestParam(value = "room", required = false) List<String> rooms,
+                               RedirectAttributes ra) {
+        String back = "redirect:/admin/term-courses/sections?tcrid=" + tcrid;
+        TermCourses tc = termCourseRepository.findByTcrid(tcrid);
+        if (tc == null) {
+            ra.addFlashAttribute("error", "Term course not found");
+            return "redirect:/admin/term-courses";
+        }
+        List<TermCourseSections> wanted = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        List<String> warnings = new ArrayList<>();
+        int n = sections == null ? 0 : sections.size();
+        try {
+            for (int i = 0; i < n; i++) {
+                String raw = sections.get(i);
+                if (raw == null || raw.trim().isEmpty()) {
+                    continue; // blank row = nothing / remove
+                }
+                String letter = raw.trim().toUpperCase();
+                if (!letter.matches("^[A-Z]{1,2}$")) {
+                    throw new IllegalArgumentException("Section '" + raw.trim() + "' is invalid (use 1-2 letters A-Z; X = single, non-sectioned offering).");
+                }
+                if (!seen.add(letter)) {
+                    throw new IllegalArgumentException("Section " + letter + " is listed twice.");
+                }
+                String slotTxt = slots != null && i < slots.size() ? slots.get(i).trim() : "";
+                if (slotTxt.isEmpty()) {
+                    throw new IllegalArgumentException("Section " + letter + ": slot is required.");
+                }
+                TermCourseSections row = new TermCourseSections();
+                row.setTcrid(tcrid);
+                row.setSection(letter);
+                try {
+                    row.setSlot(Long.valueOf(slotTxt));
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("Section " + letter + ": slot must be a number.");
+                }
+                String f = faculty != null && i < faculty.size() ? faculty.get(i).trim() : "";
+                if (f.isEmpty()) {
+                    warnings.add("Section " + letter + " has no faculty assigned.");
+                } else {
+                    row.setTcrfacultyid(Long.valueOf(f));
+                }
+                String room = rooms != null && i < rooms.size() ? rooms.get(i).trim() : "";
+                if (room.length() > 10) {
+                    throw new IllegalArgumentException("Section " + letter + ": room is longer than 10 characters.");
+                }
+                row.setRoomNo(room.isEmpty() ? null : room);
+                wanted.add(row);
+            }
+            if (seen.contains(TermCourseSections.NO_SECTION) && seen.size() > 1) {
+                throw new IllegalArgumentException("'X' (single offering) cannot be mixed with lettered sections.");
+            }
+            // sections being removed must have no registrations
+            Map<String, TermCourseSections> existing = new HashMap<>();
+            for (TermCourseSections e : sectionsRepository.findByTcridOrderBySection(tcrid)) {
+                existing.put(e.getSection(), e);
+                if (!seen.contains(e.getSection())
+                        && registrationCoursesRepository.countActiveByTcridAndSection(tcrid, e.getSection()) > 0) {
+                    throw new IllegalArgumentException("Section " + e.getSection()
+                            + " has registered students and cannot be removed.");
+                }
+            }
+            for (TermCourseSections e : existing.values()) {
+                if (!seen.contains(e.getSection())) {
+                    sectionsRepository.delete(e);
+                }
+            }
+            for (TermCourseSections w : wanted) {
+                TermCourseSections e = existing.get(w.getSection());
+                if (e != null) {
+                    w.setTcsid(e.getTcsid()); // keep the id: update in place
+                }
+                sectionsRepository.save(w);
+            }
+            if (!wanted.isEmpty()) {
+                // sectioned offerings keep termcourses.tcrfacultyid = 0 (faculty lives in termcourses_sections)
+                tc.setTcrfacultyid(0L);
+                tc.setTcrlastupdatedat(LocalDateTime.now());
+                termCourseRepository.save(tc);
+            }
+        } catch (IllegalArgumentException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+            return back;
+        }
+        ra.addFlashAttribute("success", "Sections saved (" + wanted.size() + ").");
+        if (!warnings.isEmpty()) {
+            ra.addFlashAttribute("warnings", warnings);
+        }
+        return back;
+    }
+
+    // ROSTER EXPORT: registered students of one offering with their section (admin: all sections)
+    @GetMapping("/sections/roster")
+    public void exportRoster(@RequestParam("tcrid") Long tcrid, jakarta.servlet.http.HttpServletResponse response)
+            throws java.io.IOException {
+        TermCourses tc = termCourseRepository.findByTcrid(tcrid);
+        if (tc == null || tc.getCourse() == null) {
+            response.sendRedirect("/admin/term-courses");
+            return;
+        }
+        List<Object[]> rows = registrationCoursesRepository.findRosterByTcrid(tcrid);
+        String code = tc.getCourse().getCrscode() == null ? "course" : tc.getCourse().getCrscode().replaceAll("[^a-zA-Z0-9_-]", "_");
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", "attachment; filename=roster_" + code + "_" + tcrid + ".xlsx");
+        try (org.apache.poi.ss.usermodel.Workbook wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook()) {
+            org.apache.poi.ss.usermodel.Sheet sh = wb.createSheet("Roster");
+            String[] heads = {"Sr. No.", "Institute ID", "Student Name", "Section", "Registration Type", "Status"};
+            org.apache.poi.ss.usermodel.Row h = sh.createRow(0);
+            for (int i = 0; i < heads.length; i++) h.createCell(i).setCellValue(heads[i]);
+            int n = 1;
+            for (Object[] r : rows) {
+                org.apache.poi.ss.usermodel.Row row = sh.createRow(n);
+                row.createCell(0).setCellValue(n);
+                row.createCell(1).setCellValue(r[0] == null ? "" : r[0].toString());
+                row.createCell(2).setCellValue(r[1] == null ? "" : r[1].toString());
+                row.createCell(3).setCellValue(r[2] == null ? "-" : r[2].toString());
+                row.createCell(4).setCellValue(r[3] == null ? "" : r[3].toString());
+                row.createCell(5).setCellValue(r[4] == null ? "" : r[4].toString());
+                n++;
+            }
+            for (int i = 0; i < heads.length; i++) sh.autoSizeColumn(i);
+            wb.write(response.getOutputStream());
+        }
     }
 
     // ADD ELECTIVE

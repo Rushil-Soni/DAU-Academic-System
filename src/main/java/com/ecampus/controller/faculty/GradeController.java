@@ -51,10 +51,13 @@ public class GradeController {
     @Autowired
     private TermCoursesRepository termCourseRepository;
 
+    @Autowired
+    private com.ecampus.service.FacultyScope facultyScope;
+
     @GetMapping("/view")
     public String viewGrades(@RequestParam Long tcrid, HttpSession session, ModelMap model) {
         TermCourses tc = termCourseRepository.findById(tcrid).orElse(null);
-        if (tc == null) {
+        if (tc == null || !facultyScope.isOwner(tcrid, session)) {
             return resolveDashboardRedirect(session);
         }
 
@@ -66,16 +69,20 @@ public class GradeController {
         session.setAttribute("TCRID", tcrid);
 
         Courses course = tc.getCourse();
-        model.addAttribute("studentGrades", gradeService.getStudentGrades(crsid, trmid, 1L,
+        model.addAttribute("studentGrades", gradeService.getStudentGrades(tcrid, 1L,
                 List.of("AA", "AB", "BB", "BC", "CC", "CD", "DD", "F", "I", "NULL")));
         model.addAttribute("CourseName", gradeService.getCourseName(crsid));
         model.addAttribute("CourseCode", course == null ? "" : course.getCrscode());
         model.addAttribute("TermName", gradeService.getTermName(trmid));
+        model.addAttribute("SectionInfo", facultyScope.sectionedFacultyDisplay(tcrid));
         return "faculty_v2/view_grade";
     }
 
     @GetMapping("/upload-options")
-    public String showUploadOptions(@RequestParam Long tcrid, ModelMap model) {
+    public String showUploadOptions(@RequestParam Long tcrid, HttpSession session, ModelMap model) {
+        if (!facultyScope.isOwner(tcrid, session)) {
+            return resolveDashboardRedirect(session);
+        }
         model.addAttribute("tcrid", tcrid);
         TermCourses tc = termCourseRepository.findById(tcrid).orElse(null);
         if (tc != null) {
@@ -93,7 +100,7 @@ public class GradeController {
 
         TermCourses tc = termCourseRepository.findById(tcrid).orElse(null);
 
-        if (tc == null) {
+        if (tc == null || !facultyScope.isOwner(tcrid, session)) {
             redirectAttributes.addFlashAttribute("error", "Invalid course selected.");
             return resolveDashboardRedirect(session);
         }
@@ -282,7 +289,7 @@ public class GradeController {
     @GetMapping("/update")
     public String prepareUpdate(@RequestParam Long tcrid, HttpSession session) {
         TermCourses tc = termCourseRepository.findById(tcrid).orElse(null);
-        if (tc == null) {
+        if (tc == null || !facultyScope.isOwner(tcrid, session)) {
             return resolveDashboardRedirect(session);
         }
 
@@ -303,17 +310,21 @@ public class GradeController {
             return resolveDashboardRedirect(session);
         }
 
-        List<StudentGradeDTO> studentGrades = gradeService.getStudentGrades(crsid, trmid, examTypeId,
+        Long tcrid = currentTcrid(session);
+        if (tcrid == null) {
+            return resolveDashboardRedirect(session);
+        }
+
+        List<StudentGradeDTO> studentGrades = gradeService.getStudentGrades(tcrid, examTypeId,
                 List.of("AA", "AB", "BB", "BC", "CC", "CD", "DD", "F")).stream()
                 .filter(dto -> dto.getGrade() != null && !"NULL".equalsIgnoreCase(dto.getGrade()))
                 .collect(Collectors.toList());
 
         StudentGradeDTOWrapper gradeForm = new StudentGradeDTOWrapper();
         gradeForm.setGradesList(studentGrades);
-        Long tcrid = currentTcrid(session);
         model.addAttribute("TermName", gradeService.getTermName(trmid));
         model.addAttribute("CourseName", gradeService.getCourseName(crsid));
-        model.addAttribute("FacultyName", tcrid == null ? "Not Assigned" : resolveFacultyName(termCourseRepository.findById(tcrid).orElse(null)));
+        model.addAttribute("FacultyName", resolveFacultyName(termCourseRepository.findById(tcrid).orElse(null)));
         model.addAttribute("grades", gradeService.getAllGrades());
         model.addAttribute("gradeForm", gradeForm);
         return "faculty_v2/modify_grade";
@@ -328,7 +339,11 @@ public class GradeController {
         if (crsid == null || trmid == null || examTypeId == null) {
             return ResponseEntity.badRequest().build();
         }
-        return ResponseEntity.ok(gradeService.getStudentGrades(crsid, trmid, examTypeId,
+        Long tcrid = currentTcrid(session);
+        if (tcrid == null) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(gradeService.getStudentGrades(tcrid, examTypeId,
                 List.of("AA", "AB", "BB", "BC", "CC", "CD", "DD", "F")));
     }
 
@@ -346,14 +361,18 @@ public class GradeController {
             return resolveDashboardRedirect(session);
         }
 
+        Long tcrid = currentTcrid(session);
+        if (tcrid == null) {
+            return resolveDashboardRedirect(session);
+        }
+
         StudentGradeDTOWrapper gradeForm = new StudentGradeDTOWrapper();
-        gradeForm.setGradesList(gradeService.getStudentGrades(crsid, trmid, examTypeId, List.of("I")).stream()
+        gradeForm.setGradesList(gradeService.getStudentGrades(tcrid, examTypeId, List.of("I")).stream()
                 .filter(dto -> "I".equalsIgnoreCase(dto.getGrade()))
                 .collect(Collectors.toList()));
-        Long tcrid = currentTcrid(session);
         model.addAttribute("TermName", gradeService.getTermName(trmid));
         model.addAttribute("CourseName", gradeService.getCourseName(crsid));
-        model.addAttribute("FacultyName", tcrid == null ? "Not Assigned" : resolveFacultyName(termCourseRepository.findById(tcrid).orElse(null)));
+        model.addAttribute("FacultyName", resolveFacultyName(termCourseRepository.findById(tcrid).orElse(null)));
         model.addAttribute("grades", gradeService.getAllGrades());
         model.addAttribute("gradeForm", gradeForm);
         return "faculty_v2/revise_IGrade";
@@ -366,6 +385,7 @@ public class GradeController {
             termCourseRepository.findById(tcrid).ifPresent(tc -> {
                 session.setAttribute("CRSID", tc.getTcrcrsid());
                 session.setAttribute("TRMID", tc.getTcrtrmid());
+                session.setAttribute("TCRID", tc.getTcrid());
             });
         }
 
@@ -376,7 +396,7 @@ public class GradeController {
             return resolveDashboardRedirect(session);
         }
 
-        Long resolvedTcrid = tcrid == null ? termCourseRepository.findTcridByCrsidAndTrmid(crsid, trmid) : tcrid;
+        Long resolvedTcrid = tcrid == null ? currentTcrid(session) : tcrid;
         List<GradeChangeStatusDTO> statuses = resolvedTcrid == null ? new ArrayList<>()
                 : gradeService.getGradeChangeStatuses(facultyId, facultyId.toString(), resolvedTcrid);
 
@@ -454,7 +474,10 @@ public class GradeController {
             return null;
         }
 
-        Long resolvedTcrid = termCourseRepository.findTcridByCrsidAndTrmid(crsid, trmid);
+        // A course can have several offerings in a term (e.g. one per section); only fall back to
+        // (course, term) when it is unambiguous. Normally TCRID is already in the session.
+        List<Long> candidates = termCourseRepository.findTcridsByCrsidAndTrmid(crsid, trmid);
+        Long resolvedTcrid = candidates.size() == 1 ? candidates.get(0) : null;
 
         if (resolvedTcrid != null) {
             session.setAttribute("TCRID", resolvedTcrid);
@@ -499,6 +522,12 @@ public class GradeController {
      * @return the faculty member's full name, or {@code "Not Assigned"} if unavailable
      */
     private String resolveFacultyName(TermCourses tc) {
+        if (tc != null) {
+            String sectioned = facultyScope.sectionedFacultyDisplay(tc.getTcrid());
+            if (sectioned != null && !sectioned.isBlank()) {
+                return sectioned;
+            }
+        }
         if (tc != null && tc.getUser() != null && tc.getUser().getUfullname() != null
                 && !tc.getUser().getUfullname().isBlank()) {
             return tc.getUser().getUfullname();
