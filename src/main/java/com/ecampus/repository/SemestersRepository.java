@@ -46,8 +46,8 @@ public interface SemestersRepository extends JpaRepository<Semesters, Long> {
             ON s.strbchid=b.bchid
             JOIN ec2.programs AS p
             ON b.bchprgid=p.prgid
-			LEFT JOIN ec2.schemedetails as sd
-			ON b.scheme_id=sd.scheme_id AND b.splid=sd.splid
+            LEFT JOIN ec2.schemedetails as sd
+            ON b.scheme_id=sd.scheme_id AND b.splid=sd.splid
             JOIN ec2.terms AS t
             ON s.strtrmid=t.trmid
             JOIN ec2.academicyears AS a
@@ -76,5 +76,16 @@ public interface SemestersRepository extends JpaRepository<Semesters, Long> {
                 "AND s.strbchid = (SELECT STRBCHID FROM ec2.SEMESTERS WHERE STRID = :pSemId) " +
                 "AND src.SRCSTATUS='ACTIVE' ORDER BY tc.TCRCRSID ASC, t.TRMAYRID DESC, t.TRMSEQNO DESC", nativeQuery = true)
     List<Object[]> findCrsForStdAndSem(@Param("pStdId") Long pStdId, @Param("pSemId") Long pSemId);
+
+    @Query(value = """
+        SELECT sm.strid
+        FROM ec2.semesters sm
+        WHERE sm.strbchid = :bchid
+          AND sm.strtrmid = :trmid
+          AND sm.strrowstate > 0
+        ORDER BY sm.strid DESC
+        LIMIT 1
+        """, nativeQuery = true)
+    Long findActiveSemByBchAndTrm(@Param("bchid") Long bchid, @Param("trmid") Long trmid);
 
 }

@@ -50,9 +50,6 @@ public class TermCourseAvailableFor {
     @Column(name = "tca_booked")
     private Long tca_booked;
 
-    @Column(name = "section", length = 2)
-    private String section;
-
     /* =======================
        Relationships
        ======================= */
@@ -205,13 +202,5 @@ public class TermCourseAvailableFor {
 
     public CourseTypes getCourseType() {
         return courseType;
-    }
-
-    public String getSection() {
-        return section;
-    }
-
-    public void setSection(String section) {
-        this.section = section;
     }
 }

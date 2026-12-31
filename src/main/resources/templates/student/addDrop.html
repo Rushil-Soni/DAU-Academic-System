@@ -1,77 +1,1072 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <title>Course Add/Drop</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Course Add / Drop</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <link rel="stylesheet" th:href="@{/css/styleSrs.css}">
     <link rel="stylesheet" th:href="@{/css/navbar.css}">
+    <link rel="stylesheet" th:href="@{/css/student-registration.css}">
     <style>
-        .hidden-section { display: none; }
-        .table-card { border: 1px solid #dee2e6; padding: 15px; margin-bottom: 20px; border-radius: 8px; }
+        body.adddrop-app {
+            --ad-navy: #0f1f3a;
+            --ad-primary: #0b4c8e;
+            --ad-primary-hover: #083b72;
+            --ad-primary-soft: #eef5fc;
+            --ad-slate: #334155;
+            --ad-slate-soft: #edf1f6;
+            --ad-muted: #64748b;
+            --ad-border: #d5dce6;
+            --ad-surface: #f6f7f9;
+            background: #e9ebf0;
+            margin: 0;
+            min-height: 100vh;
+        }
+        .app-shell {
+            max-width: 1040px;
+            margin: 24px auto 44px;
+            background: var(--ad-surface);
+            border: 1px solid var(--ad-border);
+            border-radius: 10px;
+            padding: 22px 26px 26px;
+        }
+        .app-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 14px;
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--ad-border);
+        }
+        .app-title {
+            color: var(--ad-navy);
+            font-size: 1.65rem;
+            font-weight: 700;
+            margin: 0 0 4px;
+        }
+        .meta-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+        .meta-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: #ffffff;
+            border: 1px solid var(--ad-border);
+            border-radius: 7px;
+            padding: 6px 12px;
+            font-size: 0.88rem;
+            color: var(--ad-slate);
+        }
+        .text-portal-blue {
+            color: var(--ad-primary) !important;
+        }
+        .text-portal-slate {
+            color: var(--ad-slate) !important;
+        }
+        .badge-portal-blue {
+            background-color: var(--ad-primary);
+            color: #ffffff;
+        }
+        .portal-alert {
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            font-size: 0.92rem;
+            font-weight: 500;
+        }
+        .portal-alert-notice {
+            background: #f1f5f9;
+            border: 1px solid #94a3b8;
+            border-left: 4px solid var(--ad-navy);
+            color: var(--ad-navy);
+        }
+        .portal-alert-info {
+            background: var(--ad-primary-soft);
+            border: 1px solid #b7d0ec;
+            border-left: 4px solid var(--ad-primary);
+            color: var(--ad-navy);
+        }
+        .btn-portal-primary {
+            background-color: var(--ad-primary);
+            border-color: var(--ad-primary);
+            color: #ffffff;
+        }
+        .btn-portal-primary:hover {
+            background-color: var(--ad-primary-hover);
+            border-color: var(--ad-primary-hover);
+            color: #ffffff;
+        }
+        .btn-portal-outline {
+            background-color: #ffffff;
+            border: 1px solid #b7cbe3;
+            color: var(--ad-primary);
+        }
+        .btn-portal-outline:hover {
+            background-color: var(--ad-primary);
+            border-color: var(--ad-primary);
+            color: #ffffff;
+        }
+        .btn-portal-slate-outline {
+            background-color: #ffffff;
+            border: 1px solid #cbd5e1;
+            color: var(--ad-slate);
+        }
+        .btn-portal-slate-outline:hover {
+            background-color: var(--ad-slate);
+            border-color: var(--ad-slate);
+            color: #ffffff;
+        }
+        .module-card {
+            background: #ffffff;
+            border: 1px solid var(--ad-border);
+            border-radius: 9px;
+            margin-bottom: 18px;
+            overflow: hidden;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .module-card.is-active {
+            border-color: #9bb8d9;
+            box-shadow: 0 3px 10px rgba(11, 76, 142, 0.08);
+        }
+        .module-card.drop-module.is-active {
+            border-color: #94a3b8;
+            box-shadow: 0 3px 10px rgba(15, 31, 58, 0.07);
+        }
+        .module-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            padding: 15px 20px;
+            background: #ffffff;
+            cursor: pointer;
+            user-select: none;
+        }
+        .module-card.is-active .module-head {
+            background: var(--ad-primary-soft);
+            border-bottom: 1px solid #d5e3f3;
+        }
+        .module-card.drop-module.is-active .module-head {
+            background: var(--ad-slate-soft);
+            border-bottom: 1px solid #cbd5e1;
+        }
+        .module-head-title {
+            font-size: 1.06rem;
+            font-weight: 700;
+            color: var(--ad-navy);
+            margin: 0;
+        }
+        .module-head-sub {
+            font-size: 0.86rem;
+            color: var(--ad-muted);
+            margin: 2px 0 0;
+        }
+        .app-switch .form-check-input {
+            width: 3rem;
+            height: 1.55rem;
+            cursor: pointer;
+            margin-top: 0;
+        }
+        .app-switch .form-check-input:checked {
+            background-color: var(--ad-primary);
+            border-color: var(--ad-primary);
+        }
+        .drop-module .app-switch .form-check-input:checked {
+            background-color: var(--ad-slate);
+            border-color: var(--ad-slate);
+        }
+        .module-body {
+            padding: 20px;
+        }
+        .count-group {
+            display: inline-flex;
+            border: 1px solid #c4d0df;
+            border-radius: 7px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+        .count-pill {
+            min-width: 52px;
+            padding: 7px 14px;
+            border: none;
+            border-right: 1px solid #d7e0eb;
+            background: transparent;
+            color: #223a54;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.12s ease, color 0.12s ease;
+        }
+        .count-pill:last-child {
+            border-right: none;
+        }
+        .count-pill:hover {
+            background: var(--ad-primary-soft);
+        }
+        .count-pill.active {
+            background: var(--ad-primary);
+            color: #ffffff;
+        }
+        .pref-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #f9fafc;
+            border: 1px solid #dfe5ee;
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+        }
+        .pref-rank {
+            min-width: 34px;
+            height: 30px;
+            border-radius: 6px;
+            background: var(--ad-primary);
+            color: #ffffff;
+            font-size: 0.82rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .drop-item-card {
+            border: 1px solid #d5dce6;
+            border-left: 4px solid var(--ad-slate);
+            border-radius: 8px;
+            background: #fcfcfd;
+            padding: 16px;
+            margin-bottom: 14px;
+        }
+        .drop-item-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .swap-panel {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px dashed #cbd5e1;
+        }
+        .swap-toggle-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            background: #f4f7fb;
+            border: 1px solid #dce5f0;
+            border-radius: 7px;
+            padding: 9px 14px;
+        }
+        .swap-switch .form-check-input {
+            width: 2.5rem;
+            height: 1.3rem;
+            cursor: pointer;
+        }
+        .swap-switch .form-check-input:checked {
+            background-color: var(--ad-primary);
+            border-color: var(--ad-primary);
+        }
+        .replace-list {
+            margin-top: 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--ad-primary);
+        }
+        .summary-footer {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            background: #ffffff;
+            border: 1px solid var(--ad-border);
+            border-radius: 9px;
+            padding: 14px 18px;
+            margin-top: 6px;
+        }
+        .summary-text {
+            font-size: 0.92rem;
+            color: var(--ad-slate);
+        }
+        .btn-icon-remove {
+            border: 1px solid #d5dce6;
+            background: #ffffff;
+            color: var(--ad-muted);
+            width: 34px;
+            height: 34px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .btn-icon-remove:hover {
+            border-color: var(--ad-primary);
+            color: var(--ad-primary);
+            background: var(--ad-primary-soft);
+        }
+        @media (max-width: 768px) {
+            .app-shell {
+                margin: 12px;
+                padding: 16px;
+            }
+            .module-body {
+                padding: 14px;
+            }
+        }
     </style>
 </head>
-<body>
-<!-- HEADER -->
-<div th:replace="fragments/header :: header"></div>
+<body class="adddrop-app">
 
-<!-- NAVBAR -->
-<div th:replace="fragments/navbar :: navbar"></div>
+<div th:replace="~{fragments/header :: header}"></div>
+<div th:replace="~{fragments/navbar :: navbar}"></div>
 
-<div class="container mt-5">
-    <h2 class="mb-4">Course Add/Drop Portal</h2>
-    
-    <form th:action="@{/student/submitAddDrop}" method="post">
-        
-        <div class="card p-3 mb-4">
-            <label class="fw-bold">How many courses do you want to add?</label>
-            <input type="number" name="addCount" id="addCount" 
-                   class="form-control w-25" min="0" max="4" value="0" >
-        </div>
+<!-- Pre-load saved preferences safely -->
+<div id="savedPrefsData" class="d-none" th:if="${existingPrefs != null}"
+     th:attr="data-addcount=${existingPrefs.addcount},
+              data-addp1=${existingPrefs.addp1},
+              data-addp2=${existingPrefs.addp2},
+              data-addp3=${existingPrefs.addp3},
+              data-addp4=${existingPrefs.addp4},
+              data-drop1=${existingPrefs.drop1},
+              data-drop1p1=${existingPrefs.drop1_p1},
+              data-drop1p2=${existingPrefs.drop1_p2},
+              data-drop1p3=${existingPrefs.drop1_p3},
+              data-drop2=${existingPrefs.drop2},
+              data-drop2p1=${existingPrefs.drop2_p1},
+              data-drop2p2=${existingPrefs.drop2_p2},
+              data-drop2p3=${existingPrefs.drop2_p3},
+              data-drop3=${existingPrefs.drop3},
+              data-drop3p1=${existingPrefs.drop3_p1},
+              data-drop3p2=${existingPrefs.drop3_p2},
+              data-drop3p3=${existingPrefs.drop3_p3}">
+</div>
 
-        <div th:each="i : ${#numbers.sequence(1, 4)}" 
-                th:id="'addDiv' + ${i}" >
-            <label th:text="'Select course you want to add (Choice ' + ${i} + ')'"></label>
-            <select name="addTcrids" class="form-select">
-                <option value="">-- Select Course --</option>
-                <option th:each="crs : ${canAdd}" 
-                        th:value="${crs[0]}" 
-                        th:text="${crs[0]} + ' | ' + ${crs[1]} + ' | ' + ${crs[2]}"></option>
-            </select>
-        </div>
-
-        <h4 class="mb-3">Course Replacement (Max 3 Drops)</h4>
-        <div th:each="tIdx : ${#numbers.sequence(1, 3)}" class="table-card bg-white shadow-sm">
-            <h5>Drop Table <span th:text="${tIdx}"></span></h5>
-            
-            <div class="row">
-                <div class="col-md-12 mb-3">
-                    <label class="text-danger fw-bold">Select course you want to DROP:</label>
-                    <select th:name="'dropId' + ${tIdx}" class="form-select border-danger">
-                        <option value="">-- None --</option>
-                        <option th:each="crs : ${canDrop}" 
-                                th:value="${crs[0]}" 
-                                th:text="${crs[0]} + ' | ' + ${crs[1]} + ' | ' + ${crs[2]}"></option>
-                    </select>
-                </div>
-
-                <div class="col-md-4" th:each="rIdx : ${#numbers.sequence(1, 3)}">
-                    <label class="small">Replace Choice <span th:text="${rIdx}"></span></label>
-                    <select th:name="'replaceIds' + ${tIdx}" class="form-select">
-                        <option value="">-- Select Replacement --</option>
-                        <option th:each="crs : ${canAdd}" 
-                                th:value="${crs[0]}" 
-                                th:text="${crs[0]} + ' | ' + ${crs[1]} + ' | ' + ${crs[2]}"></option>
-                    </select>
-                </div>
+<main class="container-lg px-0">
+    <div class="app-shell shadow-sm">
+        <div class="app-header">
+            <div>
+                <h1 class="app-title">Elective Add / Drop</h1>
+                <p class="text-muted mb-0" style="font-size: 0.92rem;">
+                    Enable only the actions you need below—add new electives, drop enrolled ones, or swap a dropped course for a replacement.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a th:if="${existingPrefs != null}"
+                   th:href="@{/student/addDrop/view}"
+                   class="btn btn-portal-outline btn-sm fw-semibold">
+                    View Submitted Preferences
+                </a>
+                <a th:href="@{/student/dashboard}" class="btn btn-portal-slate-outline btn-sm fw-semibold">
+                    &larr; Dashboard
+                </a>
             </div>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-lg mt-3">Submit Changes</button>
-    </form>
-</div>
+        <div class="meta-strip">
+            <div class="meta-chip">
+                <span>Enrolled Electives:</span>
+                <strong class="text-portal-blue" th:text="${canDrop != null ? #lists.size(canDrop) : 0}">0</strong>
+            </div>
+            <div class="meta-chip">
+                <span>Open Electives to Add:</span>
+                <strong class="text-portal-blue" th:text="${canAdd != null ? #lists.size(canAdd) : 0}">0</strong>
+            </div>
+            <div class="meta-chip" th:if="${windowEnd != null}">
+                <span>Deadline:</span>
+                <strong class="text-portal-slate" th:text="${windowEnd}"></strong>
+            </div>
+            <div class="meta-chip" th:if="${existingPrefs != null}">
+                <span class="badge badge-portal-blue">Saved Submission Loaded</span>
+            </div>
+        </div>
 
-<!-- FOOTER -->
-<div th:replace="fragments/footer :: footer"></div>
+        <div th:if="${error}" class="portal-alert portal-alert-notice" role="alert" th:text="${error}"></div>
+        <div th:if="${success}" class="portal-alert portal-alert-info" role="status" th:text="${success}"></div>
+        <div id="validationAlert" class="portal-alert portal-alert-notice d-none" role="alert"></div>
+
+        <form id="addDropForm" th:action="@{/student/submitAddDrop}" method="post" novalidate
+              th:attr="data-has-add=${canAdd != null and !#lists.isEmpty(canAdd)},
+                       data-has-drop=${canDrop != null and !#lists.isEmpty(canDrop)}">
+
+            <input type="hidden" name="addCount" id="addCount" value="0">
+
+            <!-- ================= MODULE 1: ADD COURSES ================= -->
+            <section class="module-card" id="addModuleCard">
+                <div class="module-head" id="addModuleHeader">
+                    <div>
+                        <h2 class="module-head-title">Add New Elective Courses</h2>
+                        <p class="module-head-sub" id="addModuleSub">
+                            Toggle on to request 1&ndash;4 additional electives (subject to seat availability).
+                        </p>
+                    </div>
+                    <div class="form-check form-switch app-switch m-0">
+                        <input class="form-check-input" type="checkbox" role="switch"
+                               id="enableAddSwitch"
+                               th:disabled="${canAdd == null or #lists.isEmpty(canAdd)}">
+                    </div>
+                </div>
+
+                <div class="module-body d-none" id="addModuleBody">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 pb-3 border-bottom">
+                        <div>
+                            <div class="fw-semibold text-dark">How many courses do you want to add?</div>
+                            <small class="text-muted">Rank your preferred courses in priority order below.</small>
+                        </div>
+                        <div class="count-group" role="group" aria-label="Number of courses to add">
+                            <button type="button" class="count-pill active" data-count="1">1</button>
+                            <button type="button" class="count-pill" data-count="2">2</button>
+                            <button type="button" class="count-pill" data-count="3">3</button>
+                            <button type="button" class="count-pill" data-count="4">4</button>
+                        </div>
+                    </div>
+
+                    <div id="addSlotList">
+                        <div class="pref-row d-none" th:each="i : ${#numbers.sequence(1, 4)}" th:id="'addSlotRow' + ${i}">
+                            <span class="pref-rank" th:text="'#' + ${i}">#1</span>
+                            <select th:id="'addChoice' + ${i}"
+                                    name="addTcrids"
+                                    class="form-select add-course-select">
+                                <option value="">Select an elective course...</option>
+                                <option th:each="crs : ${canAdd}"
+                                        th:value="${crs[0]}"
+                                        th:text="${crs[0] + ' - ' + crs[1] + ' (' + crs[2] + ')'}">
+                                </option>
+                            </select>
+                            <button type="button"
+                                    class="btn-icon-remove remove-add-slot-btn d-none"
+                                    th:id="'removeAddSlotBtn' + ${i}"
+                                    th:attr="data-slot=${i}"
+                                    title="Remove choice">&times;</button>
+                        </div>
+                    </div>
+
+                    <div class="mt-2">
+                        <button type="button" id="addExtraChoiceBtn" class="btn btn-portal-outline btn-sm fw-semibold">
+                            + Add Another Preference Choice
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= MODULE 2: DROP / SWAP COURSES ================= -->
+            <section class="module-card drop-module" id="dropModuleCard">
+                <div class="module-head" id="dropModuleHeader">
+                    <div>
+                        <h2 class="module-head-title">Drop or Swap Enrolled Electives</h2>
+                        <p class="module-head-sub" id="dropModuleSub">
+                            Toggle on to drop up to 3 enrolled electives, with an optional swap switch per course.
+                        </p>
+                    </div>
+                    <div class="form-check form-switch app-switch m-0">
+                        <input class="form-check-input" type="checkbox" role="switch"
+                               id="enableDropSwitch"
+                               th:disabled="${canDrop == null or #lists.isEmpty(canDrop)}">
+                    </div>
+                </div>
+
+                <div class="module-body d-none" id="dropModuleBody">
+                    <div th:each="tIdx : ${#numbers.sequence(1, 3)}"
+                         class="drop-item-card d-none"
+                         th:id="'dropCard' + ${tIdx}">
+                        <div class="drop-item-top">
+                            <span class="fw-bold text-portal-slate" th:text="'Drop Request #' + ${tIdx}">Drop Request #1</span>
+                            <button type="button"
+                                    class="btn btn-portal-slate-outline btn-sm py-0 px-2 remove-drop-card-btn"
+                                    th:attr="data-drop-index=${tIdx}">
+                                Remove
+                            </button>
+                        </div>
+
+                        <label class="form-label small fw-semibold text-muted mb-1" th:for="'dropId' + ${tIdx}">
+                            Enrolled Course to Drop
+                        </label>
+                        <select th:id="'dropId' + ${tIdx}"
+                                th:name="'dropId' + ${tIdx}"
+                                th:attr="data-drop-index=${tIdx}"
+                                class="form-select drop-course-select">
+                            <option value="">Select enrolled elective to drop...</option>
+                            <option th:each="crs : ${canDrop}"
+                                    th:value="${crs[0]}"
+                                    th:text="${crs[0] + ' - ' + crs[1] + ' (' + crs[2] + ')'}">
+                            </option>
+                        </select>
+
+                        <!-- Conditional Swap Switch (revealed once a drop course is picked) -->
+                        <div class="swap-panel d-none" th:id="'swapPanel' + ${tIdx}">
+                            <div class="swap-toggle-bar">
+                                <div>
+                                    <div class="fw-semibold small text-dark">Replace with another course (Swap)</div>
+                                    <div class="small text-muted" th:id="'swapModeHint' + ${tIdx}">
+                                        Currently set to Drop Only (no replacement).
+                                    </div>
+                                </div>
+                                <div class="form-check form-switch swap-switch m-0">
+                                    <input class="form-check-input swap-toggle-input"
+                                           type="checkbox"
+                                           role="switch"
+                                           th:id="'swapSwitch' + ${tIdx}"
+                                           th:attr="data-drop-index=${tIdx}"
+                                           th:disabled="${canAdd == null or #lists.isEmpty(canAdd)}">
+                                </div>
+                            </div>
+
+                            <div class="replace-list d-none" th:id="'replaceList' + ${tIdx}">
+                                <div class="small fw-semibold text-muted mb-2">Replacement Preferences (Priority Order)</div>
+                                <div class="pref-row d-none"
+                                     th:each="rIdx : ${#numbers.sequence(1, 3)}"
+                                     th:id="'replaceRow_' + ${tIdx} + '_' + ${rIdx}">
+                                    <span class="pref-rank" th:text="'P' + ${rIdx}">P1</span>
+                                    <select th:id="'replace_' + ${tIdx} + '_' + ${rIdx}"
+                                            th:name="'replaceIds' + ${tIdx}"
+                                            th:attr="data-drop-index=${tIdx},data-rank=${rIdx}"
+                                            class="form-select form-select-sm replace-course-select">
+                                        <option value="">Select replacement course...</option>
+                                        <option th:each="crs : ${canAdd}"
+                                                th:value="${crs[0]}"
+                                                th:text="${crs[0] + ' - ' + crs[1] + ' (' + crs[2] + ')'}">
+                                        </option>
+                                    </select>
+                                    <button type="button"
+                                            class="btn-icon-remove remove-replace-slot-btn d-none"
+                                            th:id="'removeReplaceBtn_' + ${tIdx} + '_' + ${rIdx}"
+                                            th:attr="data-drop-index=${tIdx},data-rank=${rIdx}"
+                                            title="Remove replacement choice">&times;</button>
+                                </div>
+                                <button type="button"
+                                        class="btn btn-portal-outline btn-sm fw-semibold mt-1 add-replace-slot-btn"
+                                        th:id="'addReplaceBtn' + ${tIdx}"
+                                        th:attr="data-drop-index=${tIdx}">
+                                    + Add Fallback Replacement
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" id="addDropCardBtn" class="btn btn-portal-slate-outline btn-sm fw-semibold">
+                        + Add Another Drop Request
+                    </button>
+                </div>
+            </section>
+
+            <!-- ================= LIVE SUMMARY & SUBMIT ================= -->
+            <div class="summary-footer">
+                <div class="summary-text" id="liveSummary">
+                    No actions selected yet. Toggle on Add or Drop above to begin.
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" id="resetAllBtn" class="btn btn-portal-slate-outline">
+                        Reset
+                    </button>
+                    <button type="submit" id="submitBtn" class="btn btn-portal-primary px-4 fw-semibold">
+                        Save &amp; Review Preferences
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</main>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<script>
+    (function () {
+        const form = document.getElementById('addDropForm');
+        const hasAddOptions = form.dataset.hasAdd === 'true';
+        const hasDropOptions = form.dataset.hasDrop === 'true';
+
+        const addCountInput = document.getElementById('addCount');
+        const enableAddSwitch = document.getElementById('enableAddSwitch');
+        const addModuleCard = document.getElementById('addModuleCard');
+        const addModuleBody = document.getElementById('addModuleBody');
+        const addModuleSub = document.getElementById('addModuleSub');
+        const countPills = Array.from(document.querySelectorAll('.count-pill'));
+        const addExtraChoiceBtn = document.getElementById('addExtraChoiceBtn');
+        const addSelects = [1, 2, 3, 4].map(i => document.getElementById('addChoice' + i));
+
+        const enableDropSwitch = document.getElementById('enableDropSwitch');
+        const dropModuleCard = document.getElementById('dropModuleCard');
+        const dropModuleBody = document.getElementById('dropModuleBody');
+        const dropModuleSub = document.getElementById('dropModuleSub');
+        const addDropCardBtn = document.getElementById('addDropCardBtn');
+        const dropSelects = [1, 2, 3].map(i => document.getElementById('dropId' + i));
+        const swapSwitches = [1, 2, 3].map(i => document.getElementById('swapSwitch' + i));
+
+        const alertBox = document.getElementById('validationAlert');
+        const liveSummary = document.getElementById('liveSummary');
+
+        const state = {
+            addEnabled: false,
+            addCount: 1,
+            visibleAddSlots: 1,
+            dropEnabled: false,
+            visibleDropCards: 1,
+            swapEnabled: { 1: false, 2: false, 3: false },
+            visibleReplaceSlots: { 1: 1, 2: 1, 3: 1 }
+        };
+
+        if (!hasAddOptions) {
+            addModuleSub.textContent = 'No open elective courses are currently available to add for your batch.';
+        }
+        if (!hasDropOptions) {
+            dropModuleSub.textContent = 'You do not have any enrolled elective courses available to drop in this term.';
+        }
+
+        function showError(msg) {
+            if (!msg) {
+                alertBox.classList.add('d-none');
+                alertBox.textContent = '';
+                return;
+            }
+            alertBox.textContent = msg;
+            alertBox.classList.remove('d-none');
+            alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function disableDuplicateOptions(selectGroup) {
+            const chosen = new Set(selectGroup.map(s => s.value).filter(Boolean));
+            selectGroup.forEach(sel => {
+                Array.from(sel.options).forEach(opt => {
+                    if (!opt.value) return;
+                    opt.disabled = chosen.has(opt.value) && opt.value !== sel.value;
+                });
+            });
+        }
+
+        function refreshDuplicateGuards() {
+            disableDuplicateOptions(addSelects);
+            disableDuplicateOptions(dropSelects);
+            for (let t = 1; t <= 3; t++) {
+                const group = [1, 2, 3].map(r => document.getElementById('replace_' + t + '_' + r));
+                disableDuplicateOptions(group);
+            }
+        }
+
+        function renderAddModule() {
+            enableAddSwitch.checked = state.addEnabled;
+            addModuleCard.classList.toggle('is-active', state.addEnabled);
+            addModuleBody.classList.toggle('d-none', !state.addEnabled);
+            addCountInput.value = state.addEnabled ? String(state.addCount) : '0';
+
+            if (!state.addEnabled) {
+                addSelects.forEach(s => { s.value = ''; });
+            } else {
+                if (state.visibleAddSlots < state.addCount) {
+                    state.visibleAddSlots = state.addCount;
+                }
+                countPills.forEach(btn => {
+                    btn.classList.toggle('active', Number(btn.dataset.count) === state.addCount);
+                });
+                for (let i = 1; i <= 4; i++) {
+                    const row = document.getElementById('addSlotRow' + i);
+                    const rmBtn = document.getElementById('removeAddSlotBtn' + i);
+                    const visible = i <= state.visibleAddSlots;
+                    row.classList.toggle('d-none', !visible);
+                    if (!visible) {
+                        addSelects[i - 1].value = '';
+                    }
+                    rmBtn.classList.toggle('d-none', !(visible && i > state.addCount));
+                }
+                addExtraChoiceBtn.classList.toggle('d-none', state.visibleAddSlots >= 4);
+            }
+        }
+
+        function renderDropModule() {
+            enableDropSwitch.checked = state.dropEnabled;
+            dropModuleCard.classList.toggle('is-active', state.dropEnabled);
+            dropModuleBody.classList.toggle('d-none', !state.dropEnabled);
+
+            if (!state.dropEnabled) {
+                for (let t = 1; t <= 3; t++) {
+                    clearDropCardData(t);
+                }
+                return;
+            }
+
+            for (let t = 1; t <= 3; t++) {
+                const card = document.getElementById('dropCard' + t);
+                const visible = t <= state.visibleDropCards;
+                card.classList.toggle('d-none', !visible);
+                if (!visible) {
+                    clearDropCardData(t);
+                    continue;
+                }
+
+                const dropVal = document.getElementById('dropId' + t).value;
+                const swapPanel = document.getElementById('swapPanel' + t);
+                const swapSw = document.getElementById('swapSwitch' + t);
+                const swapHint = document.getElementById('swapModeHint' + t);
+                const replaceList = document.getElementById('replaceList' + t);
+                const addReplaceBtn = document.getElementById('addReplaceBtn' + t);
+
+                if (!dropVal) {
+                    swapPanel.classList.add('d-none');
+                    state.swapEnabled[t] = false;
+                    swapSw.checked = false;
+                    clearReplacements(t);
+                } else {
+                    swapPanel.classList.remove('d-none');
+                    swapSw.checked = state.swapEnabled[t];
+                    if (state.swapEnabled[t]) {
+                        swapHint.textContent = 'Swap mode active — drop will pair with your replacement choices.';
+                        replaceList.classList.remove('d-none');
+                        for (let r = 1; r <= 3; r++) {
+                            const rRow = document.getElementById('replaceRow_' + t + '_' + r);
+                            const rmBtn = document.getElementById('removeReplaceBtn_' + t + '_' + r);
+                            const rVisible = r <= state.visibleReplaceSlots[t];
+                            rRow.classList.toggle('d-none', !rVisible);
+                            if (!rVisible) {
+                                document.getElementById('replace_' + t + '_' + r).value = '';
+                            }
+                            rmBtn.classList.toggle('d-none', !(rVisible && r > 1));
+                        }
+                        addReplaceBtn.classList.toggle('d-none', state.visibleReplaceSlots[t] >= 3);
+                    } else {
+                        swapHint.textContent = 'Currently set to Drop Only (no replacement).';
+                        replaceList.classList.add('d-none');
+                        clearReplacements(t);
+                    }
+                }
+            }
+
+            const maxDrops = Math.min(3, dropSelects[0].options.length - 1);
+            addDropCardBtn.classList.toggle('d-none', state.visibleDropCards >= maxDrops);
+        }
+
+        function clearReplacements(t) {
+            for (let r = 1; r <= 3; r++) {
+                document.getElementById('replace_' + t + '_' + r).value = '';
+            }
+            state.visibleReplaceSlots[t] = 1;
+        }
+
+        function clearDropCardData(t) {
+            document.getElementById('dropId' + t).value = '';
+            state.swapEnabled[t] = false;
+            document.getElementById('swapSwitch' + t).checked = false;
+            clearReplacements(t);
+        }
+
+        function renderSummary() {
+            const parts = [];
+            if (state.addEnabled) {
+                const filledAdds = addSelects.filter(s => Boolean(s.value)).length;
+                parts.push('<strong class="text-portal-blue">Add:</strong> up to ' + state.addCount + ' course(s) (' + filledAdds + ' selected)');
+            }
+            if (state.dropEnabled) {
+                let dropOnlyCount = 0;
+                let swapCount = 0;
+                for (let t = 1; t <= state.visibleDropCards; t++) {
+                    if (document.getElementById('dropId' + t).value) {
+                        if (state.swapEnabled[t]) swapCount++;
+                        else dropOnlyCount++;
+                    }
+                }
+                if (dropOnlyCount > 0) parts.push('<strong class="text-portal-slate">Drop Only:</strong> ' + dropOnlyCount);
+                if (swapCount > 0) parts.push('<strong class="text-portal-blue">Swap:</strong> ' + swapCount);
+            }
+
+            liveSummary.innerHTML = parts.length > 0
+                ? parts.join(' &nbsp;&bull;&nbsp; ')
+                : 'No actions selected yet. Toggle on Add or Drop above to begin.';
+        }
+
+        function renderAll() {
+            renderAddModule();
+            renderDropModule();
+            refreshDuplicateGuards();
+            renderSummary();
+        }
+
+        document.getElementById('addModuleHeader').addEventListener('click', (e) => {
+            if (!hasAddOptions) return;
+            if (e.target !== enableAddSwitch) {
+                state.addEnabled = !state.addEnabled;
+            } else {
+                state.addEnabled = enableAddSwitch.checked;
+            }
+            if (state.addEnabled && state.addCount < 1) {
+                state.addCount = 1;
+                state.visibleAddSlots = 1;
+            }
+            showError('');
+            renderAll();
+        });
+
+        document.getElementById('dropModuleHeader').addEventListener('click', (e) => {
+            if (!hasDropOptions) return;
+            if (e.target !== enableDropSwitch) {
+                state.dropEnabled = !state.dropEnabled;
+            } else {
+                state.dropEnabled = enableDropSwitch.checked;
+            }
+            if (state.dropEnabled && state.visibleDropCards < 1) {
+                state.visibleDropCards = 1;
+            }
+            showError('');
+            renderAll();
+        });
+
+        countPills.forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.addCount = Number(btn.dataset.count);
+                if (state.visibleAddSlots < state.addCount) {
+                    state.visibleAddSlots = state.addCount;
+                }
+                showError('');
+                renderAll();
+            });
+        });
+
+        addExtraChoiceBtn.addEventListener('click', () => {
+            if (state.visibleAddSlots < 4) {
+                state.visibleAddSlots++;
+                renderAll();
+            }
+        });
+
+        document.querySelectorAll('.remove-add-slot-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const slot = Number(btn.dataset.slot);
+                for (let i = slot; i < state.visibleAddSlots; i++) {
+                    addSelects[i - 1].value = addSelects[i].value;
+                }
+                addSelects[state.visibleAddSlots - 1].value = '';
+                state.visibleAddSlots = Math.max(state.addCount, state.visibleAddSlots - 1);
+                renderAll();
+            });
+        });
+
+        addSelects.forEach(sel => sel.addEventListener('change', () => {
+            showError('');
+            renderAll();
+        }));
+
+        dropSelects.forEach(sel => sel.addEventListener('change', () => {
+            showError('');
+            renderAll();
+        }));
+
+        swapSwitches.forEach(sw => sw.addEventListener('change', () => {
+            const idx = Number(sw.dataset.dropIndex);
+            state.swapEnabled[idx] = sw.checked;
+            if (sw.checked && state.visibleReplaceSlots[idx] < 1) {
+                state.visibleReplaceSlots[idx] = 1;
+            }
+            showError('');
+            renderAll();
+        }));
+
+        document.querySelectorAll('.replace-course-select').forEach(sel => {
+            sel.addEventListener('change', () => {
+                showError('');
+                renderAll();
+            });
+        });
+
+        document.querySelectorAll('.add-replace-slot-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.dropIndex);
+                if (state.visibleReplaceSlots[idx] < 3) {
+                    state.visibleReplaceSlots[idx]++;
+                    renderAll();
+                }
+            });
+        });
+
+        document.querySelectorAll('.remove-replace-slot-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.dropIndex);
+                const rank = Number(btn.dataset.rank);
+                for (let r = rank; r < state.visibleReplaceSlots[idx]; r++) {
+                    document.getElementById('replace_' + idx + '_' + r).value =
+                        document.getElementById('replace_' + idx + '_' + (r + 1)).value;
+                }
+                document.getElementById('replace_' + idx + '_' + state.visibleReplaceSlots[idx]).value = '';
+                state.visibleReplaceSlots[idx] = Math.max(1, state.visibleReplaceSlots[idx] - 1);
+                renderAll();
+            });
+        });
+
+        addDropCardBtn.addEventListener('click', () => {
+            if (state.visibleDropCards < 3) {
+                state.visibleDropCards++;
+                renderAll();
+            }
+        });
+
+        document.querySelectorAll('.remove-drop-card-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.dropIndex);
+                if (state.visibleDropCards <= 1) {
+                    clearDropCardData(1);
+                    state.dropEnabled = false;
+                    state.visibleDropCards = 1;
+                } else {
+                    for (let t = idx; t < state.visibleDropCards; t++) {
+                        document.getElementById('dropId' + t).value = document.getElementById('dropId' + (t + 1)).value;
+                        state.swapEnabled[t] = state.swapEnabled[t + 1];
+                        state.visibleReplaceSlots[t] = state.visibleReplaceSlots[t + 1];
+                        for (let r = 1; r <= 3; r++) {
+                            document.getElementById('replace_' + t + '_' + r).value =
+                                document.getElementById('replace_' + (t + 1) + '_' + r).value;
+                        }
+                    }
+                    clearDropCardData(state.visibleDropCards);
+                    state.visibleDropCards--;
+                }
+                showError('');
+                renderAll();
+            });
+        });
+
+        document.getElementById('resetAllBtn').addEventListener('click', () => {
+            state.addEnabled = false;
+            state.addCount = 1;
+            state.visibleAddSlots = 1;
+            state.dropEnabled = false;
+            state.visibleDropCards = 1;
+            showError('');
+            renderAll();
+        });
+
+        function setIfOptionExists(selectEl, val) {
+            if (!selectEl || !val) return false;
+            const exists = Array.from(selectEl.options).some(opt => opt.value === val);
+            if (exists) {
+                selectEl.value = val;
+                return true;
+            }
+            return false;
+        }
+
+        function loadSavedPreferences() {
+            const dataEl = document.getElementById('savedPrefsData');
+            if (!dataEl) {
+                renderAll();
+                return;
+            }
+
+            const savedCount = Math.max(0, Math.min(4, Number(dataEl.dataset.addcount) || 0));
+            const savedAdds = [
+                dataEl.dataset.addp1,
+                dataEl.dataset.addp2,
+                dataEl.dataset.addp3,
+                dataEl.dataset.addp4
+            ];
+
+            if (hasAddOptions && (savedCount > 0 || savedAdds.some(Boolean))) {
+                state.addEnabled = true;
+                state.addCount = Math.max(1, savedCount);
+                let highestAdd = state.addCount;
+                savedAdds.forEach((val, idx) => {
+                    if (setIfOptionExists(addSelects[idx], val)) {
+                        highestAdd = Math.max(highestAdd, idx + 1);
+                    }
+                });
+                state.visibleAddSlots = highestAdd;
+            }
+
+            const savedDrops = [];
+            for (let t = 1; t <= 3; t++) {
+                const dVal = dataEl.dataset['drop' + t];
+                if (dVal) {
+                    savedDrops.push({
+                        drop: dVal,
+                        reps: [
+                            dataEl.dataset['drop' + t + 'p1'],
+                            dataEl.dataset['drop' + t + 'p2'],
+                            dataEl.dataset['drop' + t + 'p3']
+                        ].filter(Boolean)
+                    });
+                }
+            }
+
+            if (hasDropOptions && savedDrops.length > 0) {
+                state.dropEnabled = true;
+                state.visibleDropCards = savedDrops.length;
+                savedDrops.forEach((item, idx) => {
+                    const cardNum = idx + 1;
+                    setIfOptionExists(document.getElementById('dropId' + cardNum), item.drop);
+                    if (hasAddOptions && item.reps.length > 0) {
+                        state.swapEnabled[cardNum] = true;
+                        let highestRep = 1;
+                        item.reps.forEach((rVal, rIdx) => {
+                            if (setIfOptionExists(document.getElementById('replace_' + cardNum + '_' + (rIdx + 1)), rVal)) {
+                                highestRep = Math.max(highestRep, rIdx + 1);
+                            }
+                        });
+                        state.visibleReplaceSlots[cardNum] = highestRep;
+                    }
+                });
+            }
+
+            renderAll();
+        }
+
+        form.addEventListener('submit', (e) => {
+            const chosenAdds = state.addEnabled ? addSelects.map(s => s.value).filter(Boolean) : [];
+            const activeDrops = [];
+
+            if (state.dropEnabled) {
+                for (let t = 1; t <= state.visibleDropCards; t++) {
+                    const dropVal = document.getElementById('dropId' + t).value;
+                    if (!dropVal) continue;
+                    const reps = state.swapEnabled[t]
+                        ? [1, 2, 3].map(r => document.getElementById('replace_' + t + '_' + r).value).filter(Boolean)
+                        : [];
+
+                    if (state.swapEnabled[t] && reps.length === 0) {
+                        e.preventDefault();
+                        showError('Drop Request #' + t + ' has Swap turned on — select at least 1 replacement course or switch Swap off for Drop Only.');
+                        return;
+                    }
+                    activeDrops.push({ drop: dropVal, reps: reps });
+                }
+            }
+
+            if (!state.addEnabled && activeDrops.length === 0) {
+                e.preventDefault();
+                showError('Please enable Add or Drop and select at least one course before saving.');
+                return;
+            }
+
+            if (state.addEnabled && chosenAdds.length < state.addCount) {
+                e.preventDefault();
+                showError('You chose to add ' + state.addCount + ' course(s), so please select at least ' + state.addCount + ' elective(s).');
+                return;
+            }
+
+            addCountInput.value = state.addEnabled ? String(state.addCount) : '0';
+            const compactedAdds = chosenAdds.concat(['', '', '', '']).slice(0, 4);
+            addSelects.forEach((sel, idx) => { sel.value = compactedAdds[idx]; });
+
+            for (let t = 1; t <= 3; t++) {
+                const entry = activeDrops[t - 1];
+                document.getElementById('dropId' + t).value = entry ? entry.drop : '';
+                const compactedReps = entry
+                    ? entry.reps.concat(['', '', '']).slice(0, 3)
+                    : ['', '', ''];
+                for (let r = 1; r <= 3; r++) {
+                    document.getElementById('replace_' + t + '_' + r).value = compactedReps[r - 1];
+                }
+            }
+
+            showError('');
+        });
+
+        loadSavedPreferences();
+    })();
+</script>
 </body>
 </html>

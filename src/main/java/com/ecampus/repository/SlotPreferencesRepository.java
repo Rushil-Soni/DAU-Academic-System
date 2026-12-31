@@ -28,4 +28,24 @@ public interface SlotPreferencesRepository extends JpaRepository<SlotPreferences
     @Query(value = "SELECT st.stdinstid, sp.slot, sp.pref_index FROM ec2.students st RIGHT JOIN ec2.slotpreferences sp ON st.stdid = sp.sid", nativeQuery = true)
     List<Object[]> getSlotPrefForElectiveRegistration();
 
+    @Query(value = """
+        SELECT sp.*
+        FROM ec2.slotpreferences sp
+        JOIN ec2.students s ON s.stdid = sp.sid
+        WHERE s.stdbchid = :batchId
+          AND s.stdrowstate > 0
+        ORDER BY sp.sid ASC, sp.pref_index ASC, sp.slot ASC
+        """, nativeQuery = true)
+    List<SlotPreferences> findByBatchId(@Param("batchId") Long batchId);
+    
+    @Query(value = """
+        SELECT st.stdinstid, sp.slot, sp.pref_index
+        FROM ec2.slotpreferences sp
+        JOIN ec2.students st ON st.stdid = sp.sid
+        WHERE st.stdbchid = :batchId
+          AND st.stdrowstate > 0
+        ORDER BY st.stdinstid ASC, sp.pref_index ASC, sp.slot ASC
+        """, nativeQuery = true)
+    List<Object[]> getSlotPrefForBatch(@Param("batchId") Long batchId);
+
 }

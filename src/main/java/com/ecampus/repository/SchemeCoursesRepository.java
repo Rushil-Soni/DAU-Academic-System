@@ -46,4 +46,27 @@ public interface SchemeCoursesRepository extends JpaRepository<SchemeCourses, Sc
                         "AND strbchid IN (SELECT bchid FROM ec2.batches WHERE bchname = :bchname) LIMIT 1) " +
                         "GROUP BY tp.splname, sc.semester_name, ct.ctpcode", nativeQuery = true)
     List<Object[]> findRequirementsForPrgInSem(@Param("bchname") String bchname, @Param("splname") String splname, @Param("trmid") Long trmid);
+
+   @Query(value = """
+        SELECT UPPER(TRIM(ct.ctpcode)) AS etype, COUNT(*) AS req_count
+        FROM ec2.schemecourses sc
+        JOIN ec2.coursetypes ct ON sc.ctpid = ct.ctpid
+        JOIN ec2.batches b ON b.scheme_id = sc.scheme_id
+        JOIN ec2.semesters sem ON sem.strbchid = b.bchid AND sem.strrowstate > 0
+        WHERE b.bchid = :batchId
+          AND sem.strtrmid = :termId
+          AND sc.crsid IS NULL
+          AND (sc.splid = b.splid OR sc.splid = 0)
+          AND UPPER(COALESCE(ct.crscat, '')) = 'ELECTIVE'
+          AND (
+              LOWER(TRIM(sc.semester_name)) = LOWER(TRIM(sem.strname))
+              OR sc.sem_no = sem.strseqno
+              OR CAST(sc.sem_no AS TEXT) = SUBSTRING(sem.strname FROM '\\(([0-9]+)\\)')
+          )
+        GROUP BY UPPER(TRIM(ct.ctpcode))
+        ORDER BY UPPER(TRIM(ct.ctpcode)) ASC
+        """, nativeQuery = true)
+    List<Object[]> findElectiveRequirementCounts(
+            @Param("batchId") Long batchId,
+            @Param("termId") Long termId);
 }

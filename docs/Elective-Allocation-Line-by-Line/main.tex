@@ -1,0 +1,241 @@
+\documentclass[10pt,oneside]{book}
+\usepackage[a4paper,margin=0.72in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{codebg}{RGB}{247,248,250}
+\definecolor{codeblue}{RGB}{31,78,121}
+\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,breakatwhitespace=false,
+  numbers=left,numberstyle=\tiny\color{gray},numbersep=7pt,
+  frame=single,rulecolor=\color{gray!35},backgroundcolor=\color{codebg},
+  keepspaces=true,columns=fullflexible,showstringspaces=false,
+  tabsize=4,captionpos=b}
+\setlist{nosep,leftmargin=1.5em}
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{2}
+
+\title{Elective Allocation Module\\Line-by-Line Code Walkthrough}
+\author{DAU Academic System}
+\date{22 October 2026}
+
+\newcommand{\codefile}[2]{\lstinputlisting[caption={#2},label={src:#1}]{sources/#1}}
+\newcommand{\lines}[2]{\par\smallskip\noindent\textbf{Source lines #1.} #2\par\smallskip}
+
+\begin{document}
+\frontmatter
+\maketitle
+\tableofcontents
+
+\chapter*{How to use this guide}
+\addcontentsline{toc}{chapter}{How to use this guide}
+This guide explains the allocation feature from the request arriving at the web server through simulation, workbook generation, administrator review, and the explicitly confirmed database commit. It is written for a reader who is new to Spring MVC, Java records, repositories, transactions, and Thymeleaf.
+
+The source snapshots in the \texttt{sources} directory are copies of the implementation files at the time this guide was generated. Each listing shows the physical source line numbers. The explanations below cite those same line numbers. Adjacent lines that form a single Java statement or HTML element are explained together; every source line is present in the listing and falls under an explanation range. Blank lines separate logical blocks. A line containing only an opening or closing brace starts or ends the scope described for that block.
+
+The feature's data path is:
+\begin{enumerate}
+\item An administrator opens the allocation page from the dashboard or the admin navigation bar.
+\item The page lists eligible batches and accepts a term, batch selection, phase, and optional reproducible shuffle seed.
+\item The controller asks the run service to load and validate a database snapshot.
+\item The pure algorithm simulates ten allocation iterations in memory and emits audit events.
+\item The workbook service writes a private Excel preview. At this point no official registrations or booked-seat totals are changed.
+\item The page shows the preview and a workbook link. A separate POST action asks the persistence service to revalidate and commit the preview in one transaction.
+\end{enumerate}
+
+\chapter{Concepts used throughout the files}
+\section{Java syntax}
+\begin{itemize}
+\item \textbf{Package:} the first declaration puts a Java class in a named namespace. It determines the class's fully qualified name and organizes related code.
+\item \textbf{Import:} an import lets source code use a class by its short name. For example, \texttt{List} is the Java collection interface used for ordered groups of items.
+\item \textbf{Annotation:} a name beginning with \texttt{@} supplies metadata to Spring, the compiler, or another library. \texttt{@Controller} makes a class handle web requests; \texttt{@Service} makes it an injectable application service; \texttt{@Transactional} asks Spring to manage a database transaction.
+\item \textbf{Field:} a variable declared in a class. A \texttt{private final} service field holds a collaborator that is supplied once at construction and cannot later be reassigned.
+\item \textbf{Method:} a named operation. Its parameters are inputs, its return type describes the result, and its body contains the steps.
+\item \textbf{Record:} a compact immutable data carrier. The compiler supplies a constructor, accessors, equality, and related methods for record components.
+\item \textbf{Generic types:} angle brackets such as \texttt{List<Allocation>} state what kind of value a collection contains, allowing compile-time type checking.
+\item \textbf{Lambda:} an expression such as \texttt{x -> x.id()} is a short implementation of a functional interface; it is commonly used by streams and callbacks.
+\item \textbf{Exception:} an error signal that interrupts the normal path. The controller catches expected runtime failures and turns them into a user-visible message.
+\end{itemize}
+
+\section{Spring MVC and persistence}
+Spring constructs the controller and service objects, injects their dependencies, maps HTTP paths to controller methods, and coordinates database transactions. A repository is the application's database access abstraction. The allocation algorithm does not call a repository: the run service gathers data first, the algorithm works on in-memory input records, and persistence occurs only after the explicit commit request.
+
+\section{Line-reference convention}
+Ranges are inclusive. For example, ``lines 10--14'' includes both line 10 and line 14. Repeated imports are grouped because each import has the same syntactic job; the explanation names the imported API and what it enables. For method bodies, each control-flow step and the reason for it is described in order.
+
+\mainmatter
+\chapter{Administrator entry points}
+\section{Admin dashboard template}
+\label{sec:dashboard}
+This is an existing page with a newly added allocation card. The entire small file is shown so the card's place in the page is clear.
+\lines{1--10}{The doctype and root HTML element tell the browser to use modern HTML and declare Thymeleaf's namespace. The head declares UTF-8, mobile viewport behavior, the page title, Bootstrap's stylesheet and JavaScript bundle, and the application's navbar stylesheet. These imports let the dashboard use Bootstrap cards/buttons and the shared navigation.}
+\lines{11--17}{The body starts, then Thymeleaf replaces placeholders with the shared university header and role-aware navbar. Reusing fragments keeps navigation consistent across pages. Blank lines separate these page sections.}
+\lines{18--27}{The main container uses Bootstrap spacing and width rules. Its heading identifies the admin dashboard. The card explains the three-stage workflow and provides a prominent link to \texttt{/admin/electiveAllocation}. This is the button intended to be visible as soon as an admin opens the dashboard. Closing section/main tags finish the dashboard content.}
+\lines{29--32}{The footer fragment renders shared footer content. The body and HTML closing tags end the document.}
+\codefile{admin-dashboard.html}{Full admin dashboard template snapshot}
+
+\section{Admin navbar entry}
+\label{sec:navbar}
+The full shared navbar is included in the snapshot, but only the relevant lines were added for this feature.
+\lines{1--119}{These pre-existing lines define the shared navbar and role-specific navigation for other users and capabilities. They are included in the snapshot for context; they were not newly authored as part of the allocation workflow.}
+\lines{120--125}{This block begins the ADMIN-only navigation area and exposes the existing dashboard link. The Spring Security Thymeleaf expression \texttt{hasAuthority('ADMIN')} hides these links from users without the exact ADMIN authority.}
+\lines{126--128}{The new direct \texttt{Elective Allocation} navbar item points to the allocation page. It is placed beside Dashboard so an admin can reach the feature without opening a nested menu.}
+\lines{129--153}{The existing open-registration menu follows. Its prior elective registration window entry is different from running the allocation algorithm. The extra ``Run Elective Allocation'' entry is an additional route to the same allocation page.}
+\lines{154--end}{Other pre-existing admin and Academic ADMIN menu items remain in the file. They provide surrounding context but are not allocation logic.}
+\codefile{navbar.html}{Full shared navbar snapshot; new allocation links are around lines 126--128 and 147}
+
+\chapter{Allocation controller}
+\section{Purpose}
+The controller is the HTTP boundary. It accepts browser requests, calls the service layer, selects the HTML view, and streams the workbook. It does not implement the allocation rules or issue SQL itself.
+\lines{1--28}{The package statement identifies the admin controller namespace. The imports bring in Java file and list types, Spring's response/model/controller annotations, repository and service types, and the session utilities that identify the logged-in administrator. The imports are compile-time names; they do not execute code.}
+\lines{29--33}{\texttt{@Controller} registers this class as an MVC endpoint. \texttt{@RequestMapping} gives all methods the prefix \texttt{/admin/electiveAllocation}. \texttt{@PreAuthorize} requires the authenticated caller to have ADMIN authority before any endpoint in the class runs. The class body scopes the routes and dependencies together.}
+\lines{34--38}{The pending-run session key is a namespaced string to avoid colliding with unrelated session values. The three final fields hold the term repository, allocation run service, and workbook service; those collaborators divide term lookup, business orchestration, and file delivery.}
+\lines{40--45}{The constructor uses dependency injection. Spring supplies the three collaborators when it creates the controller. Assigning them to final fields makes the controller's dependencies explicit and prevents them from changing later.}
+\lines{46--61}{The GET route displays the page. An optional \texttt{termId} lets a user revisit a selected term; absent that value, the latest term ID is chosen. The method puts the selected ID and batch summaries into the model for Thymeleaf. It reads the pending run ID from the HTTP session, asks the service whether that run still belongs to this administrator, clears stale IDs, or puts the valid preview in the model. It finally selects the \texttt{admin/electiveAllocation} template.}
+\lines{63--87}{The POST \texttt{/run} endpoint receives the term, zero or more selected batch IDs, the phase choice, optional shuffle seed, session, and redirect-message holder. It asks \texttt{previewAllocation} to simulate the run; on success it saves only the run ID in the session and uses flash attributes to show the result and success message after the redirect. This is the Post/Redirect/Get pattern: refreshing the resulting page does not resubmit the form. A known allocation exception may provide a workbook run ID; other runtime exceptions show a safe message. None of these preview paths writes registrations. The method redirects back to the selected term.}
+\lines{89--111}{The POST \texttt{/commit} endpoint is separate from preview. It accepts the run ID and term ID, gets the authenticated admin's database ID from the session, and asks the service to commit that admin's pending result. Success removes the session's pending ID and flashes the committed result. Failure leaves the user with an error and redirects back to the page. The redirect preserves the term when available.}
+\lines{113--121}{The GET audit endpoint accepts a run UUID in the path, finds its workbook, and returns an HTTP 200 response with the XLSX media type, file length, and attachment filename. \texttt{InputStreamResource} streams file bytes instead of loading the workbook into a response string.}
+\lines{123--131}{The helper retrieves the application's \texttt{LoggedUser} from the session. If the session or user ID is absent, it throws an explanatory exception so stale sessions do not silently attribute a commit to no administrator. Otherwise it returns the UID for audit and persistence metadata.}
+\codefile{ElectiveAllocationController.java}{Controller source with line numbers}
+
+\chapter{Pure allocation algorithm}
+\section{Purpose and separation}
+The algorithm accepts immutable input records and returns immutable result records. It receives no repository, HTTP session, filesystem, or database object. This makes the allocation decision path independent of the web and persistence layers.
+\lines{1--27}{The package and import lines name the elective service namespace and the Java collections, comparators, randomization, time, null-checking, and Spring component APIs needed below. \texttt{@Component} lets Spring inject one algorithm instance. The class is final so other classes cannot change its behavior by subclassing it. The fixed iteration limit is ten, matching the requested algorithm procedure.}
+\lines{28--50}{The short overload calls the full overload with a no-op audit callback. The full overload rejects a null request, replaces a null callback with a no-op, creates event and batch result lists, processes every batch, flattens all batch allocations into a single list, and returns one result containing the run identity, phase, iteration count, per-batch results, allocations, and audit events. Each line exists to keep a no-audit invocation valid while sharing one implementation.}
+\lines{51--54}{The batch method starts by validating the request's scope. The course-state map supports lookup by offering ID, and the seat matrix tracks simulated remaining seats separately from the database.}
+\lines{55--72}{Each course is sorted by offering ID, so equal inputs are processed deterministically. A duplicate offering is rejected. Otherwise a mutable CourseState is created, stored under its ID, and its initial open seat count is copied into the batch/course seat matrix.}
+\lines{73--83}{Student inputs are sorted by ID and wrapped in mutable StudentState objects. The one-time shuffle creates fair tie order. When a seed exists, a deterministic Random initialized from seed XOR batch ID makes the same preview reproducible while giving different batches distinct shuffle sequences. The allocation list collects assignments made in this batch.}
+\lines{84--89}{The loop variable starts at iteration one and ends at the fixed ten-iteration limit. Each iteration recomputes priority groups because assignments can change student priority. The per-iteration counter starts at zero.}
+\lines{90--98}{Groups are traversed in descending priority, then students within each group are tried. A true return from allocateStudent increments the count, while false leaves it unchanged. This count is for the iteration summary, not a database count.}
+\lines{99--101}{An ITERATION_SUMMARY audit event records whether the round made assignments. The method then returns immutable batch output: allocation rows, student summaries, course summaries, and a snapshot of remaining seats.}
+\lines{102--113}{The student allocator iterates rank candidates and then the student's ordered slot preferences. It skips a slot already filled by this student, enforcing one elective per slot.}
+\lines{114--124}{For the current slot it filters the stored course preferences to the rank under consideration, sorts tied offerings by ID, and skips if there are none. It chooses the first tied course as required by the algorithm specification, looks up its simulation state, asks the eligibility checker for a reason, and snapshots seats and priority values before any mutation.}
+\lines{125--138}{A non-null rejection reason means this candidate cannot be allocated. The method emits COURSE_REJECTED with IDs, category, slot, rank, before/after priority values, and the reason. It continues searching rather than ending the student's iteration.}
+\lines{139--158}{If eligible, the method requires a known seat count, computes new cumulative priority and seat count, mutates the course/student simulation state, decrements the batch/course seat matrix, changes the student's priority, creates an Allocation value, appends it to the result list, and emits an ALLOCATED audit event. The return value true means exactly one course was assigned this iteration.}
+\lines{159--165}{If no candidate was assigned after all rank and slot combinations, the method emits NO_ALLOCATION with unchanged priority totals and returns false. The next iteration may try again after the global priority ordering changes.}
+\lines{166--202}{The eligibility method returns \texttt{null} only when the course can be assigned. It checks, in order: course existence; duplicate registration; matching batch, program, term, and semester; remaining seats; existence of the student's category requirement; existence of the institution requirement in phase one; and whether the student's allowed category count is already satisfied. In phase one the target count is the smaller of student and institution requirements. Each failed check returns a concrete audit explanation, so the caller can show why an attempted offering was rejected.}
+\lines{203--213}{Students are grouped in a reverse-order tree keyed by current priority, so larger priorities are visited first. Within a group, a stable sort orders by descending cumulative priority; stable sorting preserves the previously randomized order for exact ties. The wrapper record exposes those groups in their intended order.}
+\lines{214--251}{Before allocation, the validator ensures every student belongs to the enclosing batch, program, and semester; student requirements exist; phase-one categories have institutional requirements; every course preference's slot matches the map key; and every course offering's batch/program/term/semester matches its batch input. These guards reject inconsistent snapshots before producing official results.}
+\lines{252--273}{The convenience emitter overload supplies null seat values when the event is not about a specific seat decrement. The full overload creates an immutable audit event with run, scope, phase, student/course, preference, priority, seat, outcome, reason, and timestamp data. It appends the same event to the result's in-memory event list and forwards it to the optional sink, which the workbook uses to stream log rows.}
+\lines{274--282}{AllocationRequest carries run ID, term, phase, seed, and batches. Its compact constructor requires a nonblank run ID and term, and copies the batch list so a caller cannot alter it while the algorithm is running.}
+\lines{283--296}{BatchInput carries the common batch/program/term/semester scope, institutional requirements, student inputs, and course offerings. The constructor requires the IDs, normalizes requirements, and defensively copies both lists.}
+\lines{297--328}{StudentInput carries each student's scope, requirements, slot rankings, course rankings grouped by slot, and existing allocations. Its constructor checks identifiers, normalizes requirements, sorts slot choices by rank then slot, sorts course choices by preference rank then offering ID, copies nested collections, and copies existing allocations. This creates stable algorithm input.}
+\lines{329--345}{CourseInput carries offering scope, category, slot, total capacity, and already-booked seats. Its constructor requires identifiers and normalized category text, then rejects negative seats or booked seats greater than capacity.}
+\lines{346--369}{SlotPreference and CoursePreference require their IDs and positive ranks. ExistingAllocation records an already registered elective; it requires either an offering ID or enough category/slot information to represent the existing choice. These checks keep malformed preference data out of the core loop.}
+\lines{370--408}{Allocation and the audit/summary records are immutable result values. BatchResult groups allocations, student and course summaries, and remaining seat counts for one batch. AllocationResult holds the run-wide phase, iterations, batches, allocations, and events; its constructor copies collections. BatchCourseKey is the compound key for seat lookup.}
+\lines{409--420}{StudentState holds the mutable state for one student: allocated offering IDs, allocated slots, counts by elective category, current priority, and cumulative priority. The constructor binds the immutable input and initializes the internal counters.}
+\lines{421--438}{Preference helper methods return ordered slot preferences and course ranks. The category helper resolves an offering's category from the validated batch input, allowing existing/preferred course data to be compared with requirement categories.}
+\lines{439--451}{The summary helper snapshots current student state into an immutable record. It copies allocated IDs/slots and category counts, so later simulation mutations cannot change an earlier summary.}
+\lines{452--476}{\texttt{CourseState} wraps the immutable course input with simulation-only seat data. Its methods read remaining seats, apply an allocation by updating both student and category counts, and create a summary containing starting and final seat values.}
+\lines{477--501}{\texttt{SeatMatrix} tracks remaining capacity keyed by the batch and course offering, initializes values, checks/decrements seats, and returns an immutable snapshot. \texttt{PriorityGroups} wraps the descending-priority tree and exposes its values as a list. These small state classes keep mutation local to the simulation.}
+\lines{502--522}{The requirement normalizer copies category/count data into a normalized map and rejects invalid negative, null, blank, or duplicate values. Text normalization trims and validates strings; \texttt{requireText} centralizes the blank/null guard used by records. This avoids subtly different validation rules in different constructors.}
+\codefile{ElectiveAllocationAlgorithm.java}{Full algorithm source with line numbers}
+
+\chapter{Run orchestration and validation}
+\section{Purpose}
+The run service bridges repositories and the pure algorithm. It loads one coherent input snapshot, checks that the request is in scope, generates the workbook preview, retains the result for the authenticated admin, and later invokes persistence only when the separate commit endpoint is used.
+\lines{1--56}{The imports identify all model, repository, algorithm-record, file, collection, UUID, lock, and Spring service types used in this orchestration layer. The class comment describes the sequence and \texttt{@Service} registers the class for dependency injection.}
+\lines{57--74}{A concurrent map of batch locks prevents overlapping simulations for the same batch in one application process. A preview has a 24-hour in-memory lifetime. The pending map indexes simulated results by UUID. The remaining final fields are repositories and collaborators injected by Spring.}
+\lines{75--102}{The constructor assigns each required repository and service to its corresponding final field. Explicit constructor injection makes missing dependencies fail at application startup rather than at the first allocation request.}
+\lines{103--131}{\texttt{getBatchSummaries} returns no rows for a missing term. For each batch in a term, it finds the active semester and current registrations; gathers the sets of students who submitted requirements, slot preferences, and course preferences; counts active students with a complete submission; obtains open elective availability; computes courses with seats and total remaining seats; and returns immutable summary records. This is display data, not a database write.}
+\lines{133--189}{\texttt{previewAllocation} validates term, admin ID, and selected batches; normalizes IDs to distinct sorted values; obtains locks in sorted order; creates a UUID and either uses the requested seed or generates one; confirms the selected batches belong to the term; loads validated batch inputs; creates an audit workbook; runs the algorithm while sending events to the workbook; validates the result; finalizes the workbook as ready for review; creates display summaries and student-level preview rows; and stores the pending result with its owning admin. The method returns without calling the persistence service. Its \texttt{finally} block closes the workbook and releases every acquired lock even on errors.}
+\lines{191--196}{\texttt{getPendingRun} expires old previews, looks up the requested UUID, and returns it only if its owner UID matches the current admin. Returning null for missing or foreign previews prevents a guessed run ID from exposing or committing another admin's result.}
+\lines{198--235}{\texttt{commitAllocation} repeats the owner check, obtains a per-preview lock to prevent simultaneous double submission, confirms the preview is still current, then calls the transactional persistence service. Only after the database service returns does it remove the preview and mark the workbook COMMITTED. If the database operation fails, the preview is retained and the workbook is marked PERSISTENCE_FAILED; the result can be inspected and the failure is reported. The final block always unlocks the preview.}
+\lines{237--257}{Expired pending entries are removed only when they are older than the retention duration and not being committed. The private pending record-like class binds the full result, admin UID, rendered summary, creation time, and commit lock together. The lock and owner field protect the two-step workflow against concurrent and cross-admin requests.}
+\lines{259--265}{\texttt{loadBatch} begins from a batch and term ID. It resolves the batch ID, gets the program ID from the linked Program object (falling back to the raw batch program ID), looks up the active semester for that batch/term, and fails if the required scope cannot be resolved.}
+\lines{266--273}{The first map indexes active seat-availability rows by course offering. Duplicate rows for one offering are rejected because otherwise the algorithm could double-count capacity.}
+\lines{274--295}{The service loads the TermCourses entities for those offering IDs, then builds CourseInput records. It rejects missing, inactive, wrong-term, or incomplete offerings; validates booked/total seat numbers; records active slots; and transfers category, slot, capacity, and booked count into immutable algorithm inputs.}
+\lines{297--304}{Institutional category requirements are loaded for the batch and term. Null/incomplete result rows are skipped, category names normalized, counts converted to integers, and duplicate category rows rejected.}
+\lines{306--314}{Semester registrations are loaded and filtered to active students whose batch matches. A LinkedHashMap retains one registration per student in stable order. The resulting ID list is used to limit requirement data to enrolled students.}
+\lines{315--330}{Student category requirements are loaded only when there are registered students. Requirements for unrelated students are skipped. Null, negative, or too-large counts are rejected; categories are normalized; duplicate student/category requirements cause an error.}
+\lines{332--353}{Slot preferences and course preferences are grouped by student, with course choices nested under slot. Existing elective registrations are loaded and converted to records containing student, offering, category, and slot. These maps give each student all three submission components plus the existing-allocation constraints.}
+\lines{355--368}{A course-input lookup is built for preference validation. For every registered student, the method gets requirements and preferences or empty defaults. Students with no submission are omitted; students who submitted only part of the required three-part form are rejected so the algorithm cannot silently allocate from incomplete choices.}
+\lines{369--377}{Slot choices are copied into validated SlotPreference records. Each slot must be present and active, ranks must be positive, and a student cannot submit a duplicate slot.}
+\lines{378--393}{Course choices are checked against the selected slot and currently active course inputs. The course must exist, rank must be positive, and the offering must belong to that slot. Valid choices become CoursePreference records grouped by slot.}
+\lines{394--401}{Every chosen slot must have at least one course preference. A StudentInput is then created with validated requirements, choices, and existing allocations.}
+\lines{402--407}{The method rejects a batch with no complete student submissions or no open offerings. Otherwise it returns the fully scoped BatchInput that the algorithm consumes.}
+\lines{409--429}{Small helpers normalize categories to uppercase, compute open seats without negative results, identify batches for messages, and extract a useful exception message from nested failures. Centralizing these operations keeps the validation and UI text consistent.}
+\lines{430--442}{Batch IDs are sorted and deduplicated before locks are acquired, preventing inconsistent lock ordering. If any lock is already held, the method releases the locks it already acquired and reports that another run is active. Returning the acquired locks lets the caller release them in reverse order.}
+\lines{443--468}{The result validator checks iteration count and batch count, indexes batch inputs, and verifies every allocation references a selected batch, the batch semester, a known student, and an available course with matching slot and category. It also detects duplicated student-slot and student-course allocations. This is a final trust-boundary check after the algorithm returns.}
+\lines{470--500}{These records are display models for batch counts, individual preview allocations, and whole-run results. Their constructors copy lists so the UI sees stable values. \texttt{totalSkipped} derives the difference between algorithm assignments and saved rows. The custom runtime exception preserves the run UUID and optional workbook path so the controller can report or link to diagnostic output.}
+\codefile{ElectiveAllocationRunService.java}{Full run-service source with line numbers}
+
+\chapter{Excel audit workbook}
+\section{Purpose}
+The workbook is a review artifact stored outside the web server's public static folder. It records algorithm events and summary sheets. The file is generated before any official database commit and its metadata is updated after a commit attempt.
+\lines{1--34}{The package and imports bring in file paths/streams, atomic file moves, time and UUID validation, Apache POI workbook/sheet/row classes, Spring configuration injection, the algorithm result records, and the service annotation. The class comment states the file is private to the server rather than directly addressable as a static asset.}
+\lines{35--57}{The constructor reads the configured output directory and retention setting. \texttt{start} validates that a run ID is a UUID, creates the private directory, removes expired workbooks if a positive retention period is configured, and creates a per-run workbook. \texttt{findWorkbook} validates the UUID again, normalizes the resolved path, verifies it remains directly in the configured directory, and requires an existing regular file. These checks prevent path traversal.}
+\lines{58--73}{The prune routine computes the expiration threshold and scans only XLSX files. It deletes files whose modification time is older than that threshold. A zero retention setting disables automatic deletion.}
+\lines{75--98}{The inner \texttt{RunWorkbook} owns one run's IDs, start time, workbook, four sheets, temporary/final paths, and open/finalization flags. Its constructor creates the sheets, writes headers and initial RUNNING metadata, and flushes an initial temporary workbook so the audit exists even if a later step fails.}
+\lines{99--129}{\texttt{append} is synchronized because events may be emitted while a run is in progress. It rejects use after close, writes all event fields as a row, and flushes at iteration summaries so long simulations retain recent progress. Before finalization, that flush targets a temporary file; later flushes target the final workbook.}
+\lines{130--147}{\texttt{finalizeSimulation} writes seat/student summaries, marks metadata READY_TO_COMMIT, flushes, atomically moves the temporary file into its final name, and returns that path. This is the important non-committing stage. \texttt{markRunFailed} records failure metadata when simulation itself cannot complete.}
+\lines{148--194}{The path accessor returns the final workbook path. The header routine names columns for event, seat, and student summary sheets. The population routine writes one seat-summary row per course and one student-summary row per student/category requirement, including required, allocated, remaining, allocated offering IDs, and a requirement status.}
+\lines{195--214}{The metadata writer constructs named values such as run ID, term, phase, seed, start/completion times, iteration and batch counts, simulated allocation count, final status, and failure reason; it writes each value into a two-column metadata sheet.}
+\lines{215--243}{\texttt{flush} writes to a sibling .writing file and then moves it into place. \texttt{moveIntoPlace} prefers an atomic replacement and falls back when the filesystem does not support atomic moves. \texttt{ensureOpen} prevents writes to a closed workbook. \texttt{close} closes the Apache POI workbook exactly once.}
+\lines{244--274}{\texttt{updatePersistenceResult} reopens the already-created XLSX file, changes its completion time, status, and failure-reason cells, writes a separate replacement file, and atomically replaces the original. This lets the downloadable artifact distinguish READY_TO_COMMIT, COMMITTED, and PERSISTENCE_FAILED. The helper creates missing rows if needed and writes the metadata into the value column.}
+\lines{275--288}{The shared header helper writes column titles and freezes the first row. The cell helper skips nulls, reuses an existing cell or creates one, writes numeric and boolean values using their native Excel types, and writes other values as text.}
+\codefile{ElectiveAllocationAuditWorkbookService.java}{Full workbook-service source with line numbers}
+
+\chapter{Database commit layer}
+\section{Purpose}
+This is the only allocation service that writes official course-registration rows or booked-seat totals. It executes the work inside one database transaction and rechecks the preview against live data immediately before changing anything.
+\lines{1--40}{The package/import lines provide Java time and collection types, Spring service/transaction annotations, the semester, registration, availability, and term-course models/repositories, the Allocation record, and JPA's EntityManager for advisory locks and sequence lookup. The class comment describes atomicity: if an unchecked failure occurs before transaction commit, Spring rolls the entire operation back.}
+\lines{41--55}{The constructor receives and stores all repositories and the EntityManager. The fixed PostgreSQL advisory-lock key coordinates commit attempts across application instances in addition to database row locking.}
+\lines{56--68}{The transactional method validates the administrator ID, copies the allocation list, and returns zero work for an empty list. It acquires a PostgreSQL transaction lock, initializes the ID generator, groups allocations by batch, and creates collections that will hold new registration entities and updated seat rows.}
+\lines{70--92}{For each batch, the service requires one semester ID, reloads the semester from the database, confirms that it still belongs to this batch and is active, and gets the authoritative term ID from the semester. It builds a phase marker and rejects a phase already committed for that batch/term. Finally it rejects mixed-semester allocations. These are live-data checks, not trust in the preview alone.}
+\lines{93--116}{Availability rows are selected with a database lock and indexed by offering; duplicate seat rows fail. The service reloads active student registrations and indexes one per student, then reloads all offered TermCourses referenced by the preview.}
+\lines{118--153}{The method initializes sets for detecting duplicate student/slot and student/offering pairs. For each Allocation it validates batch and semester scope, verifies the student still has an active registration, looks up the live availability and offering, and checks term, active state, elective type, slot, and category. Unique keys catch duplicates; a per-course counter totals the seat increments needed.}
+\lines{155--176}{The service queries existing registrations and rejects any requested slot already occupied. It separately gathers existing registration/offering pairs and rejects duplicate course registrations. These checks ensure the preview has not become stale since it was generated.}
+\lines{178--191}{For each course counter, current total and booked seats are read and capacity is revalidated. The booked count is incremented, last-updated time and admin UID are set, and the changed entity is recorded for one later save.}
+\lines{193--215}{Each Allocation is mapped to a new StudentRegistrationCourses entity. The service assigns an ID, registration and offering foreign keys, regular-add type, active status, phase marker, creation time and admin UID, active row state, and course type fields. The loop then returns to process the remaining rows/batches.}
+\lines{217--221}{All new registration rows and changed availability entities are saved. An EntityManager flush forces SQL execution while still inside the transaction, so database errors happen before the method reports success. The return record gives inserted rows and changed availability-row counts.}
+\lines{221--254}{The lock helper obtains a PostgreSQL transaction-scoped advisory lock. The ID generator first asks PostgreSQL for the configured sequence; if the table has no sequence it reads the maximum current ID while the advisory lock is held and increments locally. \texttt{next} calls \texttt{nextval} for a configured sequence or advances the fallback. This supports both serial and legacy schemas.}
+\lines{255--256}{The result record reports how many registration rows were created and how many seat rows changed. It is a compact value returned to the run service after the transaction succeeds.}
+\codefile{ElectiveAllocationPersistenceService.java}{Full persistence-service source with line numbers}
+
+\chapter{Administrator allocation page}
+\section{Purpose}
+The Thymeleaf template is the visible two-step workflow. It first gathers simulation inputs, then displays the preview, workbook link, and a separate commit form.
+\lines{1--12}{The document declaration and namespace enable Thymeleaf attributes. The head sets title and responsive viewport, loads Bootstrap styling and navbar CSS. The body inserts the shared header and navbar.}
+\lines{13--29}{The page heading shows the feature and term, and links to the registration-window configuration page. Error and success flash messages are shown in alerts. A failed run can expose its diagnostic workbook link.}
+\lines{31--42}{The result card only renders when the controller provides an allocation result. The status class and heading vary between preview and committed states. The summary cells show run ID, randomization seed, iteration count, number simulated, and number persisted.}
+\lines{43--60}{The link streams the Excel audit workbook. The first responsive table iterates through batch summary records and shows students, open courses, simulated assignments, and saved assignments. The empty-table row appears when there are no batches to report.}
+\lines{61--75}{The student-level table iterates through each preview row, showing exact student/batch/semester/offering/category/slot/rank information to inspect before writing. Its empty-state row explains when the algorithm produced no course assignments.}
+\lines{76--84}{The commit form exists only while the result is pending. Hidden fields carry the run UUID and term ID to the POST endpoint. A warning names the effects. After successful commit, the page instead displays a committed confirmation.}
+\lines{86--107}{The form's action targets the preview endpoint and includes the selected term. It renders batch summaries with a checkbox per eligible batch. Checkboxes are disabled when the batch has no complete submissions, no open courses, or no open seats. The empty state explains that no active batches were found.}
+\lines{108--125}{The run settings group contains required phase radio buttons, whose boolean value selects phase one or two. The optional numeric seed lets the admin reproduce the same shuffle order. A disabled iterations field communicates the algorithm's fixed limit.}
+\lines{126--140}{The page states that preview generation is non-mutating, presents the preview button and progress message, then closes the form/main region.}
+\lines{142--169}{The shared footer is included. JavaScript attaches a confirmation handler to the commit form so the final database write is deliberate. A second handler validates that at least one batch was checked, asks confirmation for preview generation, disables the preview button to prevent duplicate requests, and reveals progress text. Closing script/body/html tags finish the page.}
+\codefile{electiveAllocation.html}{Full Thymeleaf page with line numbers}
+
+\appendix
+\chapter{Modified admin UI snippets}
+Only the new dashboard card and direct navbar link were added to existing templates; the source snapshots include surrounding old markup to show where those edits sit. The allocation implementation itself resides in the newly added controller, service classes, and allocation page.
+
+\chapter{Workflow and side-effect map}
+\begin{longtable}{p{0.19\textwidth}p{0.24\textwidth}p{0.47\textwidth}}
+\toprule
+\textbf{Action} & \textbf{Code entry point} & \textbf{Effect}\\
+\midrule
+Open dashboard & \texttt{/admin/dashboard} & Shows the direct allocation button.\\
+Open allocation & \texttt{GET /admin/electiveAllocation} & Reads summaries and displays the page; no registration write.\\
+Generate preview & \texttt{POST /admin/electiveAllocation/run} & Loads a snapshot, simulates, creates XLSX, and retains a pending result; no official allocation write.\\
+Download workbook & \texttt{GET /admin/electiveAllocation/audit/\{runId\}} & Streams the audit workbook to the browser.\\
+Commit result & \texttt{POST /admin/electiveAllocation/commit} & Revalidates live records and atomically inserts registrations and increments booked seats.\\
+\bottomrule
+\end{longtable}
+
+The pending allocation is stored in application memory and tied to the admin UID for up to 24 hours. Restarting the server discards an uncommitted pending result; its already-generated Excel file may remain on disk, but the commit action requires rerunning the algorithm. The workbook is an audit/review document, while the HTML table is the immediate page preview.
+
+\backmatter
+\chapter*{Build note}
+\addcontentsline{toc}{chapter}{Build note}
+The source implementation compiled successfully with Maven using \texttt{-DskipTests}. Tests were not run, consistent with the instruction to remove testing-related work.
+\end{document}

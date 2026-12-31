@@ -3,8 +3,8 @@ package com.ecampus.service;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.ecampus.model.RegistrationOpenFor;
 import com.ecampus.repository.ProgramsRepository;
@@ -14,45 +14,52 @@ import com.ecampus.repository.SchemeDetailsRepository;
 @Service
 public class OpenRegistrationService {
 
-    @Autowired
-    private SchemeDetailsRepository SchemeDetailsRepo;
+    private final SchemeDetailsRepository schemeDetailsRepo;
+    private final ProgramsRepository programsRepo;
+    private final RegistrationOpenForRepository registrationOpenForRepo;
 
-    @Autowired
-    private ProgramsRepository ProgramsRepo;
-
-    @Autowired
-    private RegistrationOpenForRepository RegistrationOpenForRepo;
-    
-    public List<Object[]> getBatchSpl(List<String> batches, Long termid, String registrationtype){
-        return SchemeDetailsRepo.getBchSpl(batches, termid, registrationtype);
+    public OpenRegistrationService(
+            SchemeDetailsRepository schemeDetailsRepo,
+            ProgramsRepository programsRepo,
+            RegistrationOpenForRepository registrationOpenForRepo) {
+        this.schemeDetailsRepo = schemeDetailsRepo;
+        this.programsRepo = programsRepo;
+        this.registrationOpenForRepo = registrationOpenForRepo;
     }
 
-    public String getUGPG(Long scheme_id){
-        return ProgramsRepo.getUGPGByScheme(scheme_id);
+    public List<Object[]> getBatchSpl(List<String> batches, Long termid, String registrationtype) {
+        return schemeDetailsRepo.getBchSpl(batches, termid, registrationtype);
     }
 
-    public void saveRegistrationDate(LocalDateTime startDate, LocalDateTime endDate, Long termid, List<Long> bchids, String type){
+    public String getUGPG(Long schemeId) {
+        return programsRepo.getUGPGByScheme(schemeId);
+    }
 
-        for(Long bchid : bchids){
-            RegistrationOpenFor rof = RegistrationOpenForRepo.getRofByTrmBch(termid,bchid,type);
-            if(rof != null){
+    @Transactional
+    public void saveRegistrationDate(
+            LocalDateTime startDate,
+            LocalDateTime endDate,
+            Long termid,
+            List<Long> bchids,
+            String type) {
+
+        if (bchids == null || bchids.isEmpty()) {
+            return;
+        }
+        for (Long bchid : bchids) {
+            RegistrationOpenFor rof = registrationOpenForRepo.getRofByTrmBch(termid, bchid, type);
+            if (rof != null) {
                 rof.setStartdate(startDate);
                 rof.setEnddate(endDate);
-
-                RegistrationOpenForRepo.save(rof);
-            }
-            else{
+            } else {
                 rof = new RegistrationOpenFor();
                 rof.setTermid(termid);
                 rof.setBatchid(bchid);
                 rof.setRegistrationtype(type);
                 rof.setStartdate(startDate);
                 rof.setEnddate(endDate);
-
-                RegistrationOpenForRepo.save(rof);
             }
+            registrationOpenForRepo.save(rof);
         }
-
     }
-
 }

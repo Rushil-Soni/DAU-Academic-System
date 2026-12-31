@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Drop Course (Drop-Only)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <link rel="stylesheet" th:href="@{/css/navbar.css}">
+    <link rel="stylesheet" th:href="@{/css/student-registration.css}">
+    <style>
+        body.droponly-app {
+            --do-navy: #0f1f3a;
+            --do-primary: #0b4c8e;
+            --do-primary-hover: #083b72;
+            --do-primary-soft: #eef5fc;
+            --do-slate: #334155;
+            --do-muted: #64748b;
+            --do-border: #d5dce6;
+            --do-surface: #f6f7f9;
+            background: #e9ebf0;
+            margin: 0;
+            min-height: 100vh;
+        }
+        .app-shell {
+            max-width: 1040px;
+            margin: 24px auto 44px;
+            background: var(--do-surface);
+            border: 1px solid var(--do-border);
+            border-radius: 10px;
+            padding: 22px 26px 26px;
+        }
+        .app-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 14px;
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--do-border);
+        }
+        .app-title {
+            color: var(--do-navy);
+            font-size: 1.65rem;
+            font-weight: 700;
+            margin: 0 0 4px;
+        }
+        .meta-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+        .meta-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: #ffffff;
+            border: 1px solid var(--do-border);
+            border-radius: 7px;
+            padding: 6px 12px;
+            font-size: 0.88rem;
+            color: var(--do-slate);
+        }
+        .text-portal-blue {
+            color: var(--do-primary) !important;
+        }
+        .text-portal-slate {
+            color: var(--do-slate) !important;
+        }
+        .badge-portal-blue {
+            background-color: var(--do-primary);
+            color: #ffffff;
+        }
+        .badge-portal-slate {
+            background-color: #475569;
+            color: #ffffff;
+        }
+        .portal-alert {
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            font-size: 0.92rem;
+            font-weight: 500;
+        }
+        .portal-alert-info {
+            background: var(--do-primary-soft);
+            border: 1px solid #b7d0ec;
+            border-left: 4px solid var(--do-primary);
+            color: var(--do-navy);
+        }
+        .portal-alert-notice {
+            background: #f1f5f9;
+            border: 1px solid #94a3b8;
+            border-left: 4px solid var(--do-navy);
+            color: var(--do-navy);
+        }
+        .btn-portal-primary {
+            background-color: var(--do-primary);
+            border-color: var(--do-primary);
+            color: #ffffff;
+        }
+        .btn-portal-primary:hover:not(:disabled) {
+            background-color: var(--do-primary-hover);
+            border-color: var(--do-primary-hover);
+            color: #ffffff;
+        }
+        .btn-portal-primary:disabled {
+            background-color: #8aa7c7;
+            border-color: #8aa7c7;
+            color: #ffffff;
+        }
+        .btn-portal-slate-outline {
+            background-color: #ffffff;
+            border: 1px solid #cbd5e1;
+            color: var(--do-slate);
+        }
+        .btn-portal-slate-outline:hover:not(:disabled) {
+            background-color: var(--do-slate);
+            border-color: var(--do-slate);
+            color: #ffffff;
+        }
+        .section-card {
+            background: #ffffff;
+            border: 1px solid var(--do-border);
+            border-radius: 9px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+        .section-head {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 13px 18px;
+            background: var(--do-primary);
+            color: #ffffff;
+        }
+        .section-head.muted-head {
+            background: #475569;
+        }
+        .course-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            padding: 15px 18px;
+            border-bottom: 1px solid #e6ebf2;
+            cursor: pointer;
+            transition: background-color 0.14s ease, border-left-color 0.14s ease;
+            border-left: 4px solid transparent;
+        }
+        .course-row:last-child {
+            border-bottom: none;
+        }
+        .course-row:hover {
+            background-color: #f8fafc;
+        }
+        .course-row.is-selected {
+            background-color: var(--do-primary-soft);
+            border-left-color: var(--do-primary);
+        }
+        .course-code {
+            font-weight: 700;
+            color: var(--do-navy);
+            font-size: 0.98rem;
+        }
+        .course-row.is-selected .course-code {
+            color: var(--do-primary);
+            text-decoration: line-through;
+        }
+        .course-name {
+            color: var(--do-slate);
+            font-size: 0.94rem;
+        }
+        .drop-switch .form-check-input {
+            width: 2.8rem;
+            height: 1.45rem;
+            cursor: pointer;
+            margin-top: 0;
+        }
+        .drop-switch .form-check-input:checked {
+            background-color: var(--do-primary);
+            border-color: var(--do-primary);
+        }
+        .summary-footer {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            background: #f9fafc;
+            border-top: 1px solid var(--do-border);
+            padding: 14px 18px;
+        }
+        .modal-header-portal {
+            background: var(--do-navy);
+            color: #ffffff;
+        }
+        @media (max-width: 768px) {
+            .app-shell {
+                margin: 12px;
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body class="droponly-app">
+
+<div th:replace="~{fragments/header :: header}"></div>
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<main class="container-lg px-0">
+    <div class="app-shell shadow-sm">
+        <div class="app-header">
+            <div>
+                <h1 class="app-title">Drop Elective Courses</h1>
+                <p class="text-muted mb-0" style="font-size: 0.92rem;">
+                    Toggle any enrolled elective you want to drop. No new courses can be added during the Drop-Only period, and confirmed drops take effect immediately.
+                </p>
+            </div>
+            <div>
+                <a th:href="@{/student/dashboard}" class="btn btn-portal-slate-outline btn-sm fw-semibold">
+                    &larr; Dashboard
+                </a>
+            </div>
+        </div>
+
+        <div class="meta-strip">
+            <div class="meta-chip">
+                <span>Active Enrolled Electives:</span>
+                <strong class="text-portal-blue" id="totalActiveCount"
+                        th:text="${canDrop != null ? #lists.size(canDrop) : 0}">0</strong>
+            </div>
+            <div class="meta-chip">
+                <span>Dropped This Term:</span>
+                <strong class="text-portal-slate"
+                        th:text="${droppedCourses != null ? #lists.size(droppedCourses) : 0}">0</strong>
+            </div>
+            <div class="meta-chip" th:if="${windowEnd != null}">
+                <span>Deadline:</span>
+                <strong class="text-portal-slate" th:text="${windowEnd}"></strong>
+            </div>
+        </div>
+
+        <div th:if="${error}" class="portal-alert portal-alert-notice" role="alert" th:text="${error}"></div>
+        <div th:if="${success}" class="portal-alert portal-alert-info" role="status" th:text="${success}"></div>
+        <div id="allDropWarning" class="portal-alert portal-alert-notice d-none" role="alert">
+            You have marked <strong>all</strong> of your active electives for dropping. Verify your semester credit and elective requirements before confirming.
+        </div>
+
+        <!-- ================= ACTIVE ENROLLED ELECTIVES ================= -->
+        <form id="dropOnlyForm" th:action="@{/student/drop/submit}" method="post">
+            <section class="section-card">
+                <div class="section-head">
+                    <span class="fw-semibold">Enrolled Electives Eligible to Drop</span>
+                    <span class="badge bg-white text-dark" id="selectedBadge">0 Selected</span>
+                </div>
+
+                <div th:if="${canDrop == null or #lists.isEmpty(canDrop)}" class="p-4 text-center text-muted">
+                    You do not have any active enrolled elective courses eligible to drop in this term.
+                </div>
+
+                <div th:unless="${canDrop == null or #lists.isEmpty(canDrop)}">
+                    <div class="course-row"
+                         th:each="crs, stat : ${canDrop}"
+                         th:attr="data-code=${crs[0]},data-name=${crs[1]},data-ltpc=${crs[2]}">
+                        <div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="course-code" th:text="${crs[0]}">IT693</span>
+                                <span class="badge bg-light text-dark border" th:text="${crs[2]}">3-0-2-4</span>
+                                <span class="badge badge-portal-blue d-none drop-status-pill">Marked for Drop</span>
+                            </div>
+                            <div class="course-name mt-1" th:text="${crs[1]}">Course Title</div>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="small fw-semibold text-muted switch-label">Keep</span>
+                            <div class="form-check form-switch drop-switch m-0">
+                                <input class="form-check-input drop-checkbox"
+                                       type="checkbox"
+                                       role="switch"
+                                       name="dropCodes"
+                                       th:id="'dropToggle_' + ${stat.index}"
+                                       th:value="${crs[0]}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="summary-footer">
+                        <div class="small text-muted" id="liveSummary">
+                            Toggle one or more courses above to mark them for dropping.
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" id="resetBtn" class="btn btn-portal-slate-outline btn-sm px-3" disabled>
+                                Reset
+                            </button>
+                            <button type="button" id="reviewDropBtn" class="btn btn-portal-primary px-4 fw-semibold" disabled>
+                                Review &amp; Drop Selected
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </form>
+
+        <!-- ================= DROPPED COURSES LOG ================= -->
+        <section class="section-card">
+            <div class="section-head muted-head">
+                <span class="fw-semibold">Dropped Courses (Current Term)</span>
+                <span class="badge bg-white text-dark"
+                      th:text="${droppedCourses != null ? #lists.size(droppedCourses) : 0} + ' Dropped'">0 Dropped</span>
+            </div>
+
+            <div th:if="${droppedCourses == null or #lists.isEmpty(droppedCourses)}" class="p-3 text-muted small">
+                No courses have been dropped in this term yet.
+            </div>
+
+            <div th:unless="${droppedCourses == null or #lists.isEmpty(droppedCourses)}" class="table-responsive">
+                <table class="table table-bordered table-hover align-middle mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th style="width: 16%">Course Code</th>
+                        <th style="width: 44%">Course Name</th>
+                        <th style="width: 14%" class="text-center">Slot</th>
+                        <th style="width: 16%" class="text-center">Dropped On</th>
+                        <th style="width: 10%" class="text-center">Status</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="item : ${droppedCourses}">
+                        <td class="fw-semibold" th:text="${item.code()}">IT472</td>
+                        <td th:text="${item.name()}">Digital Image Processing</td>
+                        <td class="text-center" th:text="${item.slot()}">Slot 1</td>
+                        <td class="text-center small text-muted" th:text="${item.droppedAt()}">31 Dec 2026, 02:30</td>
+                        <td class="text-center"><span class="badge badge-portal-slate">DROPPED</span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+
+<!-- ================= CONFIRMATION MODAL ================= -->
+<div class="modal fade" id="confirmDropModal" tabindex="-1" aria-labelledby="confirmDropModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header modal-header-portal">
+                <h5 class="modal-title" id="confirmDropModalLabel">Confirm Course Drop</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body bg-white">
+                <p class="mb-2">
+                    You are about to permanently drop the following elective course(s) for this term:
+                </p>
+                <ul class="list-group mb-3" id="confirmCourseList"></ul>
+                <div class="portal-alert portal-alert-notice small mb-0">
+                    This action immediately releases your seat and cannot be undone during the Drop-Only window.
+                </div>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-portal-slate-outline" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="confirmSubmitBtn" class="btn btn-portal-primary fw-semibold">
+                    Confirm Drop
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<script>
+    (function () {
+        const form = document.getElementById('dropOnlyForm');
+        const rows = Array.from(document.querySelectorAll('.course-row'));
+        const checkboxes = Array.from(document.querySelectorAll('.drop-checkbox'));
+        const selectedBadge = document.getElementById('selectedBadge');
+        const liveSummary = document.getElementById('liveSummary');
+        const allDropWarning = document.getElementById('allDropWarning');
+        const resetBtn = document.getElementById('resetBtn');
+        const reviewDropBtn = document.getElementById('reviewDropBtn');
+        const confirmCourseList = document.getElementById('confirmCourseList');
+        const confirmSubmitBtn = document.getElementById('confirmSubmitBtn');
+        const modalEl = document.getElementById('confirmDropModal');
+
+        if (!rows.length) {
+            return;
+        }
+
+        const confirmModal = new bootstrap.Modal(modalEl);
+
+        function syncUI() {
+            const selected = [];
+            rows.forEach(row => {
+                const cb = row.querySelector('.drop-checkbox');
+                const pill = row.querySelector('.drop-status-pill');
+                const label = row.querySelector('.switch-label');
+                const checked = cb.checked;
+
+                row.classList.toggle('is-selected', checked);
+                pill.classList.toggle('d-none', !checked);
+                label.textContent = checked ? 'Drop' : 'Keep';
+                label.classList.toggle('text-portal-blue', checked);
+                label.classList.toggle('text-muted', !checked);
+
+                if (checked) {
+                    selected.push({
+                        code: row.dataset.code,
+                        name: row.dataset.name,
+                        ltpc: row.dataset.ltpc
+                    });
+                }
+            });
+
+            const count = selected.length;
+            const remaining = rows.length - count;
+
+            selectedBadge.textContent = count + ' Selected';
+            resetBtn.disabled = count === 0;
+            reviewDropBtn.disabled = count === 0;
+            allDropWarning.classList.toggle('d-none', !(count > 0 && remaining === 0));
+
+            if (count === 0) {
+                liveSummary.textContent = 'Toggle one or more courses above to mark them for dropping.';
+            } else {
+                liveSummary.innerHTML =
+                    '<strong class="text-portal-blue">' + count + ' course(s)</strong> marked to drop &nbsp;&bull;&nbsp; ' +
+                    '<strong>' + remaining + '</strong> active elective(s) remaining.';
+            }
+        }
+
+        rows.forEach(row => {
+            const cb = row.querySelector('.drop-checkbox');
+            row.addEventListener('click', (e) => {
+                if (e.target === cb) return;
+                cb.checked = !cb.checked;
+                syncUI();
+            });
+            cb.addEventListener('change', syncUI);
+        });
+
+        resetBtn.addEventListener('click', () => {
+            checkboxes.forEach(cb => { cb.checked = false; });
+            syncUI();
+        });
+
+        reviewDropBtn.addEventListener('click', () => {
+            confirmCourseList.innerHTML = '';
+            rows.forEach(row => {
+                const cb = row.querySelector('.drop-checkbox');
+                if (!cb.checked) return;
+                const li = document.createElement('li');
+                li.className = 'list-group-item d-flex justify-content-between align-items-center';
+                li.innerHTML =
+                    '<div><strong>' + row.dataset.code + '</strong> &mdash; ' + row.dataset.name + '</div>' +
+                    '<span class="badge bg-light text-dark border">' + row.dataset.ltpc + '</span>';
+                confirmCourseList.appendChild(li);
+            });
+            confirmModal.show();
+        });
+
+        confirmSubmitBtn.addEventListener('click', () => {
+            confirmSubmitBtn.disabled = true;
+            confirmSubmitBtn.textContent = 'Dropping...';
+            form.submit();
+        });
+
+        syncUI();
+    })();
+</script>
+</body>
+</html>
