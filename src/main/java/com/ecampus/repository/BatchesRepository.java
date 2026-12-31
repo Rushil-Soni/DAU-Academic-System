@@ -78,6 +78,40 @@ public interface BatchesRepository extends JpaRepository<Batches, Long> {
     """, nativeQuery = true)
     List<Object[]> searchBatchesMasterDetails(@Param("q") String q);
 
+    @Query(value = """
+        SELECT DISTINCT b.*
+        FROM ec2.batches b
+        JOIN ec2.semesters s ON s.strbchid = b.bchid AND s.strrowstate > 0
+        JOIN ec2.termcourseavailablefor tca ON tca.tcabchid = b.bchid AND tca.tcarowstate > 0
+        JOIN ec2.termcourses tc ON tc.tcrid = tca.tcatcrid AND tc.tcrrowstate > 0
+        WHERE s.strtrmid = :termId
+          AND tc.tcrtrmid = :termId
+          AND UPPER(COALESCE(tc.crstype, '')) = 'ELECTIVE'
+          AND tc.tcrslot IS NOT NULL
+          AND tca.tcaelectivetype IS NOT NULL
+          AND (tca.tcastatus IS NULL OR UPPER(TRIM(tca.tcastatus)) = 'T')
+          AND (b.bchrowstate IS NULL OR b.bchrowstate >= 0)
+        ORDER BY b.bchname ASC, b.bchid ASC
+        """, nativeQuery = true)
+    List<Batches> findBatchesForTerm(@Param("termId") Long termId);
+
     boolean existsByBchprgidAndBchname(Long bchprgid, String bchname);
+
+    @Query(value = """
+        SELECT b.*
+        FROM ec2.batches b
+        JOIN ec2.schemedetails sd ON b.scheme_id = sd.scheme_id AND b.splid = sd.splid
+        JOIN ec2.semesters sm ON sm.strbchid = b.bchid AND sm.strrowstate > 0
+        WHERE b.bchname = :bchname
+          AND sd.splname = :splname
+          AND sm.strtrmid = :trmid
+          AND (b.bchrowstate IS NULL OR b.bchrowstate >= 0)
+        ORDER BY b.bchid DESC
+        LIMIT 1
+        """, nativeQuery = true)
+    Batches findBatchByNameProgramAndTerm(
+            @Param("bchname") String bchname,
+            @Param("splname") String splname,
+            @Param("trmid") Long trmid);
 
 }

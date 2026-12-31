@@ -15,12 +15,6 @@ public interface TermCourseAvailableForRepository extends JpaRepository<TermCour
     @Query(value = "SELECT * FROM ec2.termcourseavailablefor tca WHERE tca.tcabchid = :tcabchid AND tca.tcatcrid IN (SELECT tc.tcrid FROM ec2.termcourses tc WHERE tc.crstype = 'ELECTIVE' AND tc.tcrtrmid = :tcrtrmid)", nativeQuery = true)
     List<TermCourseAvailableFor> getCrsByBch(@Param("tcrtrmid") Long tcrtrmid, @Param("tcabchid") Long tcabchid);
 
-    @Query(value = "SELECT tca.* FROM ec2.termcourseavailablefor tca JOIN ec2.termcourses tc ON tc.tcrid = tca.tcatcrid WHERE tca.tcabchid = :tcabchid AND tc.tcrtrmid = :tcrtrmid ORDER BY tc.crstype NULLS LAST, tca.tcatcrid, UPPER(TRIM(COALESCE(tca.section, 'X')))", nativeQuery = true)
-    List<TermCourseAvailableFor> findAllByTermAndBatch(@Param("tcrtrmid") Long tcrtrmid, @Param("tcabchid") Long tcabchid);
-
-    @Query(value = "SELECT * FROM ec2.termcourseavailablefor tca WHERE tca.tcatcrid = :tcrid AND tca.tcabchid = :bchid ORDER BY UPPER(TRIM(COALESCE(tca.section, 'X')))", nativeQuery = true)
-    List<TermCourseAvailableFor> findAllByTcridAndBchid(@Param("tcrid") Long tcrid, @Param("bchid") Long bchid);
-
     @Query(value = "SELECT MAX(tca.tcaid) FROM ec2.termcourseavailablefor tca", nativeQuery = true)
     Long findMaxTcaid();
 
@@ -59,5 +53,42 @@ public interface TermCourseAvailableForRepository extends JpaRepository<TermCour
     @Query("UPDATE TermCourseAvailableFor t SET t.tca_booked = t.tca_booked - 1 " + 
         "WHERE t.tcatcrid = :tcrid AND t.tcabchid = :bchid")
     void decrementBookedCount(@Param("tcrid") Long tcrid, @Param("bchid") Long bchid);
+
+    @Query(value = """
+        SELECT tca.*
+        FROM ec2.termcourseavailablefor tca
+        JOIN ec2.termcourses tc ON tc.tcrid = tca.tcatcrid
+        WHERE tc.tcrtrmid = :termId
+          AND tca.tcabchid = :batchId
+          AND tca.tcarowstate > 0
+          AND (tca.tcastatus IS NULL OR UPPER(TRIM(tca.tcastatus)) = 'T')
+          AND tc.tcrrowstate > 0
+          AND UPPER(COALESCE(tc.crstype, '')) = 'ELECTIVE'
+          AND tc.tcrslot IS NOT NULL
+          AND tca.tcaelectivetype IS NOT NULL
+        ORDER BY tc.tcrslot ASC, tca.tcatcrid ASC
+        """, nativeQuery = true)
+    List<TermCourseAvailableFor> findElectiveAvailabilityForAllocation(
+            @Param("termId") Long termId,
+            @Param("batchId") Long batchId);
+
+    @Query(value = """
+        SELECT tca.*
+        FROM ec2.termcourseavailablefor tca
+        JOIN ec2.termcourses tc ON tc.tcrid = tca.tcatcrid
+        WHERE tc.tcrtrmid = :termId
+          AND tca.tcabchid = :batchId
+          AND tca.tcarowstate > 0
+          AND (tca.tcastatus IS NULL OR UPPER(TRIM(tca.tcastatus)) = 'T')
+          AND tc.tcrrowstate > 0
+          AND UPPER(COALESCE(tc.crstype, '')) = 'ELECTIVE'
+          AND tc.tcrslot IS NOT NULL
+          AND tca.tcaelectivetype IS NOT NULL
+        ORDER BY tca.tcaid ASC
+        FOR UPDATE OF tca
+        """, nativeQuery = true)
+    List<TermCourseAvailableFor> lockElectiveAvailabilityForAllocation(
+            @Param("termId") Long termId,
+            @Param("batchId") Long batchId);
     
 }

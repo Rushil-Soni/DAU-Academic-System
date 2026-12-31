@@ -31,4 +31,23 @@ public interface StudentCourseRequirementsRepository extends JpaRepository<Stude
     @Query(value = "SELECT st.stdinstid, scr.elect_type, scr.count FROM ec2.students st RIGHT JOIN ec2.studentcourserequirements scr ON st.stdid = scr.sid", nativeQuery = true)
     List<Object[]> getStudReqForElectiveRegistration();
 
+    @Query(value = """
+        SELECT scr.*
+        FROM ec2.studentcourserequirements scr
+        JOIN ec2.students s ON s.stdid = scr.sid
+        WHERE s.stdbchid = :batchId
+          AND s.stdrowstate > 0
+        """, nativeQuery = true)
+    List<StudentCourseRequirements> findByBatchId(@Param("batchId") Long batchId);
+
+    @Query(value = """
+        SELECT st.stdinstid, scr.elect_type, scr.count
+        FROM ec2.studentcourserequirements scr
+        JOIN ec2.students st ON st.stdid = scr.sid
+        WHERE st.stdbchid = :batchId
+          AND st.stdrowstate > 0
+        ORDER BY st.stdinstid ASC, scr.elect_type ASC
+        """, nativeQuery = true)
+    List<Object[]> getStudReqForBatch(@Param("batchId") Long batchId);
+
 }

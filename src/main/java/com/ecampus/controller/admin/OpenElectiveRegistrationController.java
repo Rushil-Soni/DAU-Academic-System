@@ -1,11 +1,12 @@
 package com.ecampus.controller.admin;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,38 +17,50 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.ecampus.repository.BatchesRepository;
 import com.ecampus.repository.TermsRepository;
+import com.ecampus.service.GlobalConstantsService;
 import com.ecampus.service.OpenRegistrationService;
 
 @Controller
 @RequestMapping("/admin/electiveregistrationopen")
 public class OpenElectiveRegistrationController {
 
-    @Autowired
-    private TermsRepository TermRepo;
+    private final GlobalConstantsService globalConstantsService;
+    private final TermsRepository termRepo;
+    private final BatchesRepository batchRepo;
+    private final OpenRegistrationService openRegistrationService;
 
-    @Autowired
-    private BatchesRepository BatchRepo;
+    public OpenElectiveRegistrationController(
+            GlobalConstantsService globalConstantsService,
+            TermsRepository termRepo,
+            BatchesRepository batchRepo,
+            OpenRegistrationService openRegistrationService) {
+        this.globalConstantsService = globalConstantsService;
+        this.termRepo = termRepo;
+        this.batchRepo = batchRepo;
+        this.openRegistrationService = openRegistrationService;
+    }
 
-    @Autowired
-    private OpenRegistrationService OpenRegistrationService;
-    
     @GetMapping
-    public String openregistrationfor(Model model){
+    public String openRegistrationFor(Model model) {
+        Long currTermId = resolveCurrentTermId();
+        List<String> batches = batchRepo.findBatchesByTrmId(currTermId);
 
-        Long currTermId = TermRepo.findMaxTrmid();
-        List<String> batches = BatchRepo.findBatchesByTrmId(currTermId);
+        Map<String, List<Object[]>> ugPgMap = new LinkedHashMap<>();
+        if (batches != null && !batches.isEmpty()) {
+            List<Object[]> bchSpl = openRegistrationService.getBatchSpl(batches, currTermId, "Elective");
+            ugPgMap = bchSpl.stream()
+                    .collect(Collectors.groupingBy(
+                            row -> {
+                                Long schemeId = ((Number) row[2]).longValue();
+                                String level = openRegistrationService.getUGPG(schemeId);
+                                return level != null ? level : "Other";
+                            },
+                            LinkedHashMap::new,
+                            Collectors.toList()));
+        }
 
-        List<Object[]> bchSpl = OpenRegistrationService.getBatchSpl(batches,currTermId, "Elective");
-
-        Map<String, List<Object[]>> ugPgMap = 
-            bchSpl.stream()
-                .collect(Collectors.groupingBy(row -> {
-                    Long schemeId = ((Number) row[2]).longValue();
-                    return OpenRegistrationService.getUGPG(schemeId);
-                }));
-
+        model.addAttribute("currTermId", currTermId);
         model.addAttribute("ugPgMap", ugPgMap);
-
         return "admin/electiveOpenFor";
     }
 
@@ -62,32 +75,42 @@ public class OpenElectiveRegistrationController {
             redirectAttributes.addFlashAttribute("error", "Please select at least one batch.");
             return "redirect:/admin/electiveregistrationopen";
         }
-        else if(startDateStr.isEmpty() || endDateStr.isEmpty()){
-            redirectAttributes.addFlashAttribute("error", "Please select both dates.");
-            return "redirect:/admin/electiveregistrationopen";
-        }
-        
-        LocalDateTime startDate = LocalDateTime.parse(startDateStr);
-        LocalDateTime endDate = LocalDateTime.parse(endDateStr);
-
-        if (startDate.isAfter(endDate) || startDate.isEqual(endDate)) {
-            redirectAttributes.addFlashAttribute("error", "Start Date should be before End Date.");
-            return "redirect:/admin/electiveregistrationopen";
-        }
-        else if(endDate.isBefore(LocalDateTime.now())){
-            redirectAttributes.addFlashAttribute("error", "End Date should be after current date and time.");
+        if (startDateStr == null || startDateStr.isBlank() || endDateStr == null || endDateStr.isBlank()) {
+            redirectAttributes.addFlashAttribute("error", "Please select both start and end dates.");
             return "redirect:/admin/electiveregistrationopen";
         }
 
-        // Logic: Convert Strings to LocalDateTime and save to your Registration table
-        System.out.println("Start: " + startDateStr);
-        System.out.println("End: " + endDateStr);
-        System.out.println("Selected Batches: " + bchIds);
+        LocalDateTime startDate;
+        LocalDateTime endDate;
+        try {
+            startDate = LocalDateTime.parse(startDateStr);
+            endDate = LocalDateTime.parse(endDateStr);
+        } catch (DateTimeParseException ex) {
+            redirectAttributes.addFlashAttribute("error", "Invalid date/time format provided.");
+            return "redirect:/admin/electiveregistrationopen";
+        }
 
-        Long currTermId = TermRepo.findMaxTrmid();
-        OpenRegistrationService.saveRegistrationDate(startDate,endDate,currTermId,bchIds,"Elective");
-        
+        if (!endDate.isAfter(startDate)) {
+            redirectAttributes.addFlashAttribute("error", "Start Date must be before End Date.");
+            return "redirect:/admin/electiveregistrationopen";
+        }
+        if (endDate.isBefore(LocalDateTime.now())) {
+            redirectAttributes.addFlashAttribute("error", "End Date must be after the current date and time.");
+            return "redirect:/admin/electiveregistrationopen";
+        }
+
+        Long currTermId = resolveCurrentTermId();
+        openRegistrationService.saveRegistrationDate(startDate, endDate, currTermId, bchIds, "Elective");
+
         redirectAttributes.addFlashAttribute("success", "Elective Registration dates saved successfully!");
         return "redirect:/admin/electiveregistrationopen";
+    }
+
+    private Long resolveCurrentTermId() {
+        Long configured = globalConstantsService.getCurrentTermId();
+        if (configured != null && termRepo.existsById(configured)) {
+            return configured;
+        }
+        return termRepo.findMaxTrmid();
     }
 }

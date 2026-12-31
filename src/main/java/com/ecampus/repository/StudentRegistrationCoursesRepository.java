@@ -167,4 +167,139 @@ public interface StudentRegistrationCoursesRepository extends JpaRepository<Stud
         """, nativeQuery = true)
 List<RegisteredStudentGradeProjection> findRegisteredStudentsForGradeUpload(@Param("tcrid") Long tcrid);
 
+@Query(value = """
+        SELECT COUNT(*)
+        FROM ec2.studentregistrationcourses src
+        JOIN ec2.studentregistrations srg ON srg.srgid = src.srcsrgid
+        JOIN ec2.semesters sem ON sem.strid = srg.srgstrid
+        WHERE sem.strbchid = :batchId
+          AND sem.strtrmid = :termId
+          AND src.srcrowstate > 0
+          AND src.srcstatus = 'ACTIVE'
+          AND srg.srgrowstate > 0
+          AND src.srcfield2 = :marker
+        """, nativeQuery = true)
+    long countPriorElectiveAllocationRows(
+            @Param("batchId") Long batchId,
+            @Param("termId") Long termId,
+            @Param("marker") String marker);
+
+    @Query(value = """
+        SELECT srg.srgstdid,
+               srg.srgid,
+               src.srctcrid,
+               COALESCE(tca.tcaelectivetype, ct.ctpcode) AS elect_type,
+               tc.tcrslot
+        FROM ec2.studentregistrationcourses src
+        JOIN ec2.studentregistrations srg ON srg.srgid = src.srcsrgid
+        JOIN ec2.termcourses tc ON tc.tcrid = src.srctcrid
+        LEFT JOIN ec2.termcourseavailablefor tca
+          ON tca.tcatcrid = tc.tcrid AND tca.tcabchid = :batchId AND tca.tcarowstate > 0
+        LEFT JOIN ec2.coursetypes ct ON ct.ctpid = COALESCE(src.curr_ctpid, src.orig_ctpid)
+        WHERE srg.srgstrid = :semesterId
+          AND srg.srgrowstate > 0
+          AND src.srcrowstate > 0
+          AND src.srcstatus = 'ACTIVE'
+          AND tc.tcrtrmid = :termId
+          AND UPPER(COALESCE(tc.crstype, '')) = 'ELECTIVE'
+        """, nativeQuery = true)
+    List<Object[]> findExistingElectiveAllocations(
+            @Param("batchId") Long batchId,
+            @Param("termId") Long termId,
+            @Param("semesterId") Long semesterId);
+
+    @Query(value = """
+        SELECT src.srcsrgid, src.srctcrid
+        FROM ec2.studentregistrationcourses src
+        WHERE src.srcsrgid IN (:registrationIds)
+          AND src.srctcrid IN (:offeringIds)
+          AND src.srcrowstate > 0
+          AND src.srcstatus = 'ACTIVE'
+        """, nativeQuery = true)
+    List<Object[]> findActiveRegistrationOfferingPairs(
+            @Param("registrationIds") List<Long> registrationIds,
+            @Param("offeringIds") List<Long> offeringIds);
+
+    @Query(value = """
+        SELECT src.*
+        FROM ec2.studentregistrationcourses src
+        JOIN ec2.studentregistrations srg ON srg.srgid = src.srcsrgid
+        JOIN ec2.semesters sem ON sem.strid = srg.srgstrid
+        WHERE sem.strbchid = :batchId
+          AND sem.strtrmid = :termId
+          AND src.srcrowstate > 0
+          AND src.srcstatus = 'ACTIVE'
+          AND src.srcfield2 = :marker
+        """, nativeQuery = true)
+    List<StudentRegistrationCourses> findActiveAllocationRowsForRollback(
+            @Param("batchId") Long batchId,
+            @Param("termId") Long termId,
+            @Param("marker") String marker);
+
+    @Query(value = """
+        SELECT sem.strbchid,
+               srg.srgstrid,
+               srg.srgid,
+               st.stdid,
+               st.stdinstid,
+               TRIM(CONCAT(
+                   COALESCE(st.stdfirstname, ''), ' ',
+                   COALESCE(st.stdmiddlename, ''), ' ',
+                   COALESCE(st.stdlastname, '')
+               )) AS student_name,
+               tc.tcrid,
+               COALESCE(src.curr_ctpid, src.orig_ctpid) AS ctpid,
+               c.crscode,
+               COALESCE(c.crsname, c.crstitle) AS crsname,
+               COALESCE(tca.tcaelectivetype, ct.ctpcode, 'ELECTIVE') AS elect_type,
+               tc.tcrslot,
+               src.srcfield2 AS phase_marker
+        FROM ec2.studentregistrationcourses src
+        JOIN ec2.studentregistrations srg ON srg.srgid = src.srcsrgid
+        JOIN ec2.semesters sem ON sem.strid = srg.srgstrid
+        JOIN ec2.students st ON st.stdid = srg.srgstdid
+        JOIN ec2.termcourses tc ON tc.tcrid = src.srctcrid
+        JOIN ec2.courses c ON c.crsid = tc.tcrcrsid
+        LEFT JOIN ec2.termcourseavailablefor tca
+          ON tca.tcatcrid = tc.tcrid AND tca.tcabchid = sem.strbchid AND tca.tcarowstate > 0
+        LEFT JOIN ec2.coursetypes ct ON ct.ctpid = COALESCE(src.curr_ctpid, src.orig_ctpid)
+        WHERE sem.strtrmid = :termId
+          AND src.srcrowstate > 0
+          AND src.srcstatus = 'ACTIVE'
+          AND srg.srgrowstate > 0
+          AND src.srcfield2 IN ('ELECTIVE_ALLOCATION_PHASE_1', 'ELECTIVE_ALLOCATION_PHASE_2')
+        ORDER BY sem.strbchid ASC, st.stdinstid ASC, tc.tcrslot ASC NULLS LAST
+        """, nativeQuery = true)
+    List<Object[]> findCommittedElectiveAllocationsByTerm(@Param("termId") Long termId);
+
+    @Query(value = """
+        SELECT c.crscode,
+               COALESCE(c.crsname, c.crstitle) AS crsname,
+               CONCAT(c.crslectures, '-', c.crstutorials, '-', c.crspracticals, '-', c.crscreditpoints) AS ltpc,
+               COALESCE(tca.tcaelectivetype, ct.ctpcode, 'ELECTIVE') AS elect_type,
+               tc.tcrslot,
+               src.srcfield2 AS phase_marker
+        FROM ec2.studentregistrationcourses src
+        JOIN ec2.studentregistrations srg ON srg.srgid = src.srcsrgid
+        JOIN ec2.semesters sem ON sem.strid = srg.srgstrid
+        JOIN ec2.termcourses tc ON tc.tcrid = src.srctcrid
+        JOIN ec2.courses c ON c.crsid = tc.tcrcrsid
+        LEFT JOIN ec2.termcourseavailablefor tca
+          ON tca.tcatcrid = tc.tcrid AND tca.tcabchid = sem.strbchid AND tca.tcarowstate > 0
+        LEFT JOIN ec2.coursetypes ct ON ct.ctpid = COALESCE(src.curr_ctpid, src.orig_ctpid)
+        WHERE srg.srgstdid = :studentId
+          AND srg.srgstrid = :semesterId
+          AND srg.srgrowstate > 0
+          AND src.srcrowstate > 0
+          AND src.srcstatus = 'ACTIVE'
+          AND (
+              src.srcfield2 IN ('ELECTIVE_ALLOCATION_PHASE_1', 'ELECTIVE_ALLOCATION_PHASE_2')
+              OR UPPER(COALESCE(ct.crscat, '')) = 'ELECTIVE'
+              OR UPPER(COALESCE(tc.crstype, '')) = 'ELECTIVE'
+          )
+        ORDER BY tc.tcrslot ASC NULLS LAST, c.crscode ASC
+        """, nativeQuery = true)
+    List<Object[]> findAllocatedElectivesForStudent(
+            @Param("studentId") Long studentId,
+            @Param("semesterId") Long semesterId);
 }

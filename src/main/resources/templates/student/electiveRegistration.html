@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Elective Registration</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- <link rel="stylesheet" th:href="@{/css/styleSrs.css}"> -->
     <link rel="stylesheet" th:href="@{/css/navbar.css}">
     <link rel="stylesheet" th:href="@{/css/student-registration.css}">
     <style>
@@ -18,639 +19,477 @@
             --reg-gray-300: #cfd8e5;
             --reg-text-900: #223a54;
         }
-
         .elective-registration-page .registration-card {
             background: var(--reg-gray-100);
             border-color: var(--reg-gray-200);
         }
-
-        .elective-registration-page h2 {
-            color: var(--reg-blue-900);
-            font-weight: 700;
-        }
-
-        .elective-registration-page .form-control,
-        .elective-registration-page .form-select {
-            border-color: var(--reg-gray-300);
-            color: var(--reg-text-900);
-        }
-
-        .elective-registration-page .form-control:focus,
-        .elective-registration-page .form-select:focus {
-            border-color: var(--reg-blue-700);
-            box-shadow: 0 0 0 0.18rem rgba(47, 111, 185, 0.18);
-        }
-
+        .elective-registration-page h2 { color: var(--reg-blue-900); font-weight: 700; }
         .course-selection-container {
             display: grid;
-            grid-template-columns: 1fr 2fr;
-            gap: 30px;
-            margin-bottom: 30px;
+            grid-template-columns: 1fr 1.6fr;
+            gap: 24px;
+            margin-bottom: 28px;
         }
-
-        .available-courses-panel {
-            border: 2px solid var(--reg-gray-300);
+        .available-courses-panel, .selected-courses-panel {
+            border: 1px solid var(--reg-gray-300);
             border-radius: 8px;
-            padding: 20px;
-            background-color: var(--reg-gray-100);
-            max-height: 600px;
-            overflow-y: auto;
+            padding: 18px;
+            background-color: #ffffff;
         }
-
-        .available-courses-panel h5 {
-            margin-top: 0;
-            margin-bottom: 15px;
-            color: var(--reg-text-900);
-            font-weight: 600;
-        }
-
-        .available-slot-section {
-            margin-bottom: 20px;
-        }
-
+        .available-courses-panel { max-height: 620px; overflow-y: auto; }
         .available-slot-header {
             background-color: var(--reg-blue-700);
-            color: white;
-            padding: 10px 12px;
+            color: #fff;
+            padding: 8px 12px;
             border-radius: 4px;
             font-weight: 600;
             font-size: 0.95rem;
             margin-bottom: 8px;
         }
-
-        .available-slot-section .course-item {
-            margin-left: 8px;
-            margin-bottom: 8px;
-        }
-
+        .available-slot-section { margin-bottom: 18px; }
         .course-item {
-            padding: 12px;
+            padding: 10px 12px;
             margin-bottom: 8px;
             border: 1px solid var(--reg-gray-300);
             border-radius: 6px;
-            background-color: white;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
-
-        .course-item:hover {
-            background-color: var(--reg-blue-100);
-            border-color: var(--reg-blue-700);
-        }
-
-        .course-item.selected {
-            background-color: var(--reg-blue-100);
-            border-color: #76a8e0;
-            color: var(--reg-text-900);
-            font-weight: 500;
-        }
-
-        .course-item-title {
-            font-weight: 600;
-            margin-bottom: 4px;
-        }
-
-        .course-item-details {
-            font-size: 0.85rem;
-            color: #6c757d;
-        }
-
-        .selected-courses-panel {
-            border: 2px solid var(--reg-gray-300);
-            border-radius: 8px;
-            padding: 20px;
             background-color: var(--reg-gray-100);
+            cursor: pointer;
+            transition: all 0.2s ease;
         }
-
+        .course-item:hover { background-color: var(--reg-blue-100); border-color: var(--reg-blue-700); }
+        .course-item.selected { background-color: var(--reg-blue-100); border-color: var(--reg-blue-700); font-weight: 500; }
+        .course-item-title { font-weight: 600; margin-bottom: 2px; color: var(--reg-text-900); }
+        .course-item-details { font-size: 0.85rem; color: #6c757d; }
         .slot-section {
-            margin-bottom: 25px;
-            padding: 15px;
-            background-color: white;
+            margin-bottom: 18px;
+            padding: 14px;
+            background-color: var(--reg-gray-100);
             border: 1px solid var(--reg-gray-300);
             border-radius: 6px;
         }
-
         .slot-section h6 {
             color: var(--reg-blue-700);
             font-weight: 600;
-            margin-bottom: 12px;
-            padding-bottom: 8px;
+            margin-bottom: 10px;
+            padding-bottom: 6px;
             border-bottom: 2px solid var(--reg-blue-100);
         }
-
-        .selected-course-item {
+        .selected-course-item, .slot-priority-item-card {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 10px;
+            padding: 9px 12px;
             margin-bottom: 8px;
-            background-color: var(--reg-blue-100);
+            border-radius: 6px;
             border: 1px solid #76a8e0;
-            border-radius: 4px;
-            animation: slideIn 0.3s ease;
+            background-color: var(--reg-blue-100);
         }
-
+        .slot-priority-item-card { background-color: #fff; border-color: var(--reg-gray-300); cursor: pointer; }
+        .slot-priority-item-card:hover { background-color: var(--reg-blue-100); border-color: var(--reg-blue-700); }
         .course-priority-badge {
-            display: flex;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 32px;
-            height: 32px;
+            width: 30px;
+            height: 30px;
             background-color: var(--reg-blue-700);
-            color: white;
+            color: #fff;
             border-radius: 50%;
             font-weight: 600;
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             margin-right: 10px;
             flex-shrink: 0;
         }
-
-        @keyframes slideIn {
-            from {
-                opacity: 0;
-                transform: translateX(-10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateX(0);
-            }
-        }
-
-        .selected-course-item .course-details {
-            flex: 1;
-        }
-
-        .selected-course-item .course-code {
-            font-weight: 600;
-            color: var(--reg-text-900);
-        }
-
-        .selected-course-item .course-name {
-            font-size: 0.9rem;
-            color: var(--reg-text-900);
-        }
-
-        .course-controls {
-            display: flex;
-            gap: 5px;
-        }
-
-        .course-controls button {
+        .course-details { flex: 1; color: var(--reg-text-900); }
+        .course-code { font-weight: 600; }
+        .course-controls, .slot-priority-controls { display: flex; gap: 4px; }
+        .course-controls button, .slot-priority-controls button {
             padding: 4px 8px;
-            font-size: 0.8rem;
-            min-width: 35px;
+            font-size: 0.85rem;
+            min-width: 32px;
             background-color: var(--reg-blue-700);
-            color: white;
+            color: #fff;
             border: none;
-            border-radius: 3px;
+            border-radius: 4px;
             cursor: pointer;
-            transition: background-color 0.2s;
         }
-
-        .course-controls button:hover {
-            background-color: #2b64a5;
-        }
-
-        .course-controls button:disabled {
-            background-color: #ccc;
+        .course-controls button:disabled, .slot-priority-controls button:disabled {
+            background-color: #cbd5e1;
             cursor: not-allowed;
         }
-
-        .remove-btn {
-            background-color: #dc3545 !important;
-        }
-
-        .remove-btn:hover {
-            background-color: #c82333 !important;
-        }
-
-        .empty-slot-message {
-            color: #6c757d;
-            font-style: italic;
-            padding: 10px;
-        }
-
+        .remove-btn, .slot-priority-remove { background-color: #dc3545 !important; }
+        .empty-slot-message, .slot-priority-empty { color: #6c757d; font-style: italic; font-size: 0.9rem; padding: 6px; }
         .slot-priority-section {
             background-color: var(--reg-blue-100);
-            padding: 20px;
+            padding: 18px;
             border-radius: 8px;
-            margin-bottom: 30px;
+            margin-bottom: 24px;
         }
-
-        .slot-priority-section h5 {
-            margin-bottom: 15px;
-            color: var(--reg-blue-800);
-        }
-
-        .slot-priority-layout {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-        }
-
+        .slot-priority-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
         .slot-priority-panel {
             background-color: var(--reg-gray-100);
             border: 1px solid var(--reg-gray-300);
             border-radius: 8px;
-            padding: 15px;
-            min-height: 220px;
+            padding: 14px;
+            min-height: 180px;
         }
-
-        .slot-priority-panel h6 {
-            font-weight: 600;
-            color: var(--reg-blue-800);
-            margin-bottom: 12px;
-        }
-
-        .slot-priority-item-card {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 12px;
-            margin-bottom: 8px;
-            background-color: white;
-            border: 1px solid var(--reg-gray-300);
-            border-radius: 6px;
-            cursor: pointer;
-            transition: background-color 0.2s ease, border-color 0.2s ease;
-        }
-
-        .slot-priority-item-card:hover {
-            background-color: var(--reg-blue-100);
-            border-color: var(--reg-blue-700);
-        }
-
-        .slot-priority-item-details {
-            font-weight: 600;
-            color: var(--reg-blue-800);
-        }
-
-        .slot-priority-controls {
-            display: flex;
-            gap: 5px;
-        }
-
-        .slot-priority-controls button {
-            padding: 4px 8px;
-            font-size: 0.8rem;
-            min-width: 35px;
-            background-color: var(--reg-blue-700);
-            color: white;
-            border: none;
-            border-radius: 3px;
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
-
-        .slot-priority-controls button:hover {
-            background-color: #2b64a5;
-        }
-
-        .slot-priority-controls button:disabled {
-            background-color: #ccc;
-            cursor: not-allowed;
-        }
-
-        .slot-priority-remove {
-            background-color: #dc3545 !important;
-        }
-
-        .slot-priority-remove:hover {
-            background-color: #c82333 !important;
-        }
-
-        .slot-priority-empty {
-            color: #5a6677;
-            font-style: italic;
-            padding: 10px;
-        }
-
-        @media (max-width: 1200px) {
-            .course-selection-container {
-                grid-template-columns: 1fr;
-            }
-        }
-
+        .requirements-card .card-header { background: var(--reg-blue-700); color: #fff; font-weight: 600; }
         @media (max-width: 992px) {
-            .slot-priority-layout {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .elective-registration-page .action-link-outline {
-            color: #0b4c8e;
-            border: 1px solid #b7cbe3;
-            background: #f5f9fe;
-            font-weight: 600;
-        }
-
-        .elective-registration-page .action-link-outline:hover {
-            color: #ffffff;
-            border-color: #2f6fb9;
-            background: #2f6fb9;
-        }
-
-        .elective-registration-page .action-danger-outline {
-            color: #d16c78;
-            border: 1px solid #efc2c8;
-            background: #fff7f8;
-            font-weight: 600;
-        }
-
-        .elective-registration-page .action-danger-outline:hover {
-            color: #ffffff;
-            border-color: #c25564;
-            background: #c25564;
-        }
-
-        .elective-registration-page .requirements-card {
-            border-color: var(--reg-gray-300);
-            background: var(--reg-gray-100);
-        }
-
-        .elective-registration-page .requirements-card .card-header {
-            background: var(--reg-blue-700);
-            color: #ffffff;
-            border-bottom: 1px solid var(--reg-gray-300);
-            font-weight: 600;
-        }
-
-        .elective-registration-page .requirements-card .card-body {
-            background: var(--reg-gray-100);
+            .course-selection-container, .slot-priority-layout { grid-template-columns: 1fr; }
         }
     </style>
 </head>
-
 <body class="registration-page elective-registration-page">
-<!-- HEADER -->
-<div th:replace="fragments/header :: header"></div>
 
-<!-- NAVBAR -->
-<div th:replace="fragments/navbar :: navbar"></div>
+<div th:replace="~{fragments/header :: header}"></div>
+<div th:replace="~{fragments/navbar :: navbar}"></div>
 
 <main class="registration-layout">
-    <div class="container-lg registration-card my-4">
-        <h2 class="mb-4">Course Slot Preferences</h2>
+    <div class="container-lg registration-card my-4 p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h2 class="mb-1">Elective Slot &amp; Course Preferences</h2>
+                <p class="text-muted mb-0">
+                    1. Click courses you want per slot (rank in order) &rarr;
+                    2. Prioritize your selected slots &rarr;
+                    3. Enter required count per elective type.
+                </p>
+            </div>
+            <a th:if="${hasSubmittedPreferences}"
+               th:href="@{/student/electiveRegistration/view}"
+               class="btn btn-outline-primary">
+                View Submitted / Allocated
+            </a>
+        </div>
+
+        <div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
+        <div th:if="${success}" class="alert alert-success" role="status" th:text="${success}"></div>
+        <div id="validationAlert" class="alert alert-danger d-none" role="alert"></div>
+
+        <div id="noCoursesNotice" class="alert alert-warning d-none">
+            No elective courses are currently open with assigned slots for your batch in this term.
+        </div>
 
         <form id="registrationForm" th:action="@{/student/submitPreference}" method="post">
-        
-        <!-- COURSE SELECTION SECTION -->
-        <div class="course-selection-container">
-            <!-- Left Panel: Available Courses -->
-            <div class="available-courses-panel">
-                <h5>Available Courses</h5>
-                <div id="availableCoursesContainer">
-                    <!-- This will be populated by JavaScript with all courses from all slots -->
+            <!-- COURSE SELECTION -->
+            <div class="course-selection-container">
+                <div class="available-courses-panel">
+                    <h5 class="mb-3">Available Courses</h5>
+                    <div id="availableCoursesContainer"></div>
+                </div>
+
+                <div class="selected-courses-panel">
+                    <h5 class="mb-3">Your Ranked Preferences (Per Slot)</h5>
+                    <div id="selectedCoursesContainer"></div>
                 </div>
             </div>
 
-            <!-- Right Panel: Selected by Slot -->
-            <div class="selected-courses-panel">
-                <div id="selectedCoursesContainer">
-                    <!-- This will be populated by JavaScript with slots and selected courses -->
+            <div id="hiddenFieldsContainer" style="display: none;"></div>
+
+            <!-- SLOT PRIORITY -->
+            <div class="slot-priority-section">
+                <h5 class="mb-1">Slot Priority Order</h5>
+                <p class="small text-muted mb-3">
+                    Select any 1 or more courses in a slot above to unlock it here, then move it to the right in preference order (1 = highest).
+                </p>
+                <div class="slot-priority-layout">
+                    <div class="slot-priority-panel">
+                        <h6 class="fw-semibold mb-2">Slots Ready to Prioritize</h6>
+                        <div id="slotPriorityAvailable"></div>
+                    </div>
+                    <div class="slot-priority-panel">
+                        <h6 class="fw-semibold mb-2">Your Slot Priority Order</h6>
+                        <div id="slotPrioritySelected"></div>
+                    </div>
                 </div>
+                <div id="slotPriorityHiddenContainer" style="display: none;"></div>
             </div>
-        </div>
 
-        <!-- Hidden form fields for backend compatibility -->
-        <div id="hiddenFieldsContainer" style="display: none;"></div>
-
-        <!-- SLOT PRIORITY ASSIGNMENT SECTION (moved to end) -->
-        <div class="slot-priority-section">
-            <h5>Assign Priority to Each Slot (Relative to Others)</h5>
-            <div class="slot-priority-layout">
-                <div class="slot-priority-panel">
-                    <h6>Slots to Assign Priority</h6>
-                    <div id="slotPriorityAvailable"></div>
-                </div>
-                <div class="slot-priority-panel">
-                    <h6>Slot Priority Order</h6>
-                    <div id="slotPrioritySelected"></div>
-                </div>
-            </div>
-            <div id="slotPriorityHiddenContainer" style="display: none;"></div>
-        </div>
-
-        <!-- ACADEMIC REQUIREMENTS SECTION -->
-        <div class="card mb-5 requirements-card">
-            <div class="card-header">How many courses of each type do you require?</div>
-            <div class="card-body">
-                <div class="row">
-                    <div th:each="type : ${electiveTypes}" class="col-md-3 mb-3">
-                        <label class="form-label" th:text="${type}">ICTE</label>
-                        <input type="number" th:name="'count_' + ${type}" class="form-control" min="0" value="0">
+            <!-- ELECTIVE REQUIREMENTS -->
+            <div class="card mb-4 requirements-card">
+                <div class="card-header">How many courses of each elective type do you require?</div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div th:each="type : ${electiveTypes}" class="col-md-3 col-sm-6">
+                            <label class="form-label fw-semibold" th:for="'count_' + ${type}" th:text="${type}">ICTE</label>
+                            <input type="number"
+                                   th:id="'count_' + ${type}"
+                                   th:name="'count_' + ${type}"
+                                   th:attr="data-etype=${#strings.toUpperCase(type)}"
+                                   class="form-control req-count-input"
+                                   min="0"
+                                   step="1"
+                                   value="0">
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
 
-          <button type="button" onclick="validateAndSubmit()" class="btn btn-success btn-lg w-100 mb-3">Submit All Preferences</button>
-        <a th:if="${hasSubmittedPreferences}"
-           th:href="@{/student/electiveRegistration/view}"
-                     class="btn action-link-outline btn-lg w-100 mb-3">View Preferences Submitted</a>
-        <button th:unless="${hasSubmittedPreferences}"
-            type="button"
-                        class="btn action-link-outline btn-lg w-100 mb-3"
-            disabled>View Preferences Submitted</button>
-                      <a th:href="@{'/student/registration/edit?strid=' + ${semesterId}}" class="btn action-danger-outline btn-lg w-100 mb-5">Back to Core Registration</a>
-                    </form>
-                </div>
-            </main>
+            <div class="d-grid gap-2 mb-3">
+                <button id="submitPrefsBtn" type="button" onclick="validateAndSubmit()" class="btn btn-success btn-lg fw-semibold">
+                    Submit All Preferences
+                </button>
+                <a th:if="${hasSubmittedPreferences}"
+                   th:href="@{/student/electiveRegistration/view}"
+                   class="btn btn-outline-primary btn-lg">
+                    View Preferences &amp; Allocated Electives
+                </a>
+                <a th:href="@{/student/registration/edit(strid=${semesterId})}"
+                   class="btn btn-outline-secondary btn-lg">
+                    Back to Core Registration
+                </a>
+            </div>
+        </form>
+    </div>
+</main>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
 
 <script th:inline="javascript">
-    // Data passed from backend
-    const slotMap = [[${slotMap}]];
+    const slotMap = /*[[${slotMap}]]*/ {};
+    const savedCoursePrefs = /*[[${savedCoursePrefs}]]*/ {};
+    const savedSlotPrefs = /*[[${savedSlotPrefs}]]*/ [];
+    const savedRequirements = /*[[${savedRequirements}]]*/ {};
 
-    // Track selected courses: { slotId: [courseId1, courseId2, ...] }
     const selectedCourses = {};
-    
-    // All courses data for mapping
     const allCoursesData = {};
-
-    // Ordered slot priority list
     const slotPriorityOrder = [];
 
-    document.addEventListener('DOMContentLoaded', function() {
-        initializeData();
-        renderAvailableCourses();
-        renderSelectedCourseSections();
-        renderSlotPriorityUI();
-        attachEventListeners();
+    function sortedSlotIds() {
+        if (!slotMap) return [];
+        return Object.keys(slotMap).sort((a, b) => Number(a) - Number(b));
+    }
+
+    function showValidationError(message) {
+        const box = document.getElementById('validationAlert');
+        if (!message) {
+            box.classList.add('d-none');
+            box.textContent = '';
+            return;
+        }
+        box.textContent = message;
+        box.classList.remove('d-none');
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const slots = sortedSlotIds();
+        if (slots.length === 0) {
+            document.getElementById('noCoursesNotice').classList.remove('d-none');
+            document.getElementById('submitPrefsBtn').disabled = true;
+            return;
+        }
+        initializeData(slots);
+        renderAvailableCourses(slots);
+        renderSelectedCourseSections(slots);
+        updateHiddenFields();
+        syncSlotPrioritySelects(slots);
     });
 
-    function initializeData() {
-        // Initialize selectedCourses and build allCoursesData
-        Object.entries(slotMap).forEach(([slotId, courses]) => {
+    function initializeData(slots) {
+        slots.forEach(slotId => {
             selectedCourses[slotId] = [];
-            courses.forEach(course => {
-                const courseId = String(course[0]); // Ensure courseId is always a string
+            (slotMap[slotId] || []).forEach(course => {
+                const courseId = String(course[0]);
                 allCoursesData[courseId] = {
                     id: courseId,
-                    code: course[3],           // crscode (alphanumeric like "MATH101", "CS301")
-                    name: course[2],           // crsname
-                    tcrcrsid: course[1],       // raw course id
-                    ltpc: course[4],           // L-T-P-C
-                    faculty: course[5],        // tcrfacultyid
-                    type: course[6],           // tcaelectivetype
-                    slot: course[7],           // tcrslot
-                    slotId: slotId
+                    tcrcrsid: course[1],
+                    name: course[2] || '',
+                    code: course[3] || '',
+                    ltpc: course[4] || '',
+                    faculty: course[5],
+                    type: course[6] || '',
+                    slot: course[7],
+                    slotId: String(slotId)
                 };
             });
         });
+
+        // Pre-load saved course preferences (when editing a prior submission)
+        if (savedCoursePrefs && typeof savedCoursePrefs === 'object') {
+            Object.entries(savedCoursePrefs).forEach(([slotKey, tcrIds]) => {
+                const sId = String(slotKey);
+                if (!selectedCourses[sId] || !Array.isArray(tcrIds)) return;
+                tcrIds.forEach(id => {
+                    const cId = String(id);
+                    if (allCoursesData[cId] && allCoursesData[cId].slotId === sId
+                        && !selectedCourses[sId].includes(cId)) {
+                        selectedCourses[sId].push(cId);
+                    }
+                });
+            });
+        }
+
+        // Pre-load saved slot priority order
+        if (Array.isArray(savedSlotPrefs)) {
+            savedSlotPrefs.forEach(slotVal => {
+                const sId = String(slotVal);
+                if (selectedCourses[sId] && selectedCourses[sId].length > 0
+                    && !slotPriorityOrder.includes(sId)) {
+                    slotPriorityOrder.push(sId);
+                }
+            });
+        }
+
+        // Pre-load saved elective requirement counts (case-insensitive key match)
+        if (savedRequirements && typeof savedRequirements === 'object') {
+            const normalized = {};
+            Object.entries(savedRequirements).forEach(([k, v]) => {
+                normalized[String(k).trim().toUpperCase()] = v;
+            });
+            document.querySelectorAll('.req-count-input').forEach(input => {
+                const key = (input.dataset.etype || '').trim().toUpperCase();
+                if (Object.prototype.hasOwnProperty.call(normalized, key)) {
+                    input.value = normalized[key];
+                }
+            });
+        }
     }
 
-    function renderAvailableCourses() {
+    function renderAvailableCourses(slots) {
         const container = document.getElementById('availableCoursesContainer');
         container.innerHTML = '';
 
-        // Group courses by slot
-        Object.entries(slotMap).forEach(([slotId, coursesInSlot]) => {
-            // Create slot section header
-            const slotSection = document.createElement('div');
-            slotSection.className = 'available-slot-section';
-            slotSection.id = 'available-slot-' + slotId;
+        slots.forEach(slotId => {
+            const coursesInSlot = slotMap[slotId] || [];
+            const section = document.createElement('div');
+            section.className = 'available-slot-section';
 
-            const slotHeader = document.createElement('div');
-            slotHeader.className = 'available-slot-header';
-            slotHeader.textContent = 'Slot ' + slotId;
-            slotSection.appendChild(slotHeader);
+            const header = document.createElement('div');
+            header.className = 'available-slot-header';
+            header.textContent = 'Slot ' + slotId;
+            section.appendChild(header);
 
-            // Create course items for this slot
             coursesInSlot.forEach(course => {
-                const courseId = String(course[0]); // Ensure courseId is always a string
-                const courseDiv = document.createElement('div');
-                courseDiv.className = 'course-item';
-                courseDiv.id = 'course-' + courseId;
-                courseDiv.dataset.courseId = courseId;
-                courseDiv.innerHTML = `
-                    <div class="course-item-title">${course[3] || ''} - ${course[2] || ''}</div>
-                    <div class="course-item-details">
-                        ${course[4] || ''} | ${course[6] || ''}
-                    </div>
-                `;
-                courseDiv.addEventListener('click', function() {
-                    toggleCourseSelection(courseId);
-                });
-                slotSection.appendChild(courseDiv);
+                const courseId = String(course[0]);
+                const div = document.createElement('div');
+                div.className = 'course-item' + (selectedCourses[slotId].includes(courseId) ? ' selected' : '');
+                div.id = 'course-' + courseId;
+
+                const title = document.createElement('div');
+                title.className = 'course-item-title';
+                title.textContent = (course[3] || '') + ' - ' + (course[2] || '');
+
+                const details = document.createElement('div');
+                details.className = 'course-item-details';
+                details.textContent = (course[4] || '') + ' | ' + (course[6] || '');
+
+                div.appendChild(title);
+                div.appendChild(details);
+                div.addEventListener('click', () => toggleCourseSelection(courseId));
+                section.appendChild(div);
             });
 
-            container.appendChild(slotSection);
+            container.appendChild(section);
         });
     }
 
     function toggleCourseSelection(courseId) {
-        courseId = String(courseId); // Ensure courseId is always a string
-        const course = allCoursesData[courseId];
+        showValidationError('');
+        const course = allCoursesData[String(courseId)];
+        if (!course) return;
         const slotId = course.slotId;
-        const courseDiv = document.getElementById('course-' + courseId);
+        const el = document.getElementById('course-' + course.id);
+        const idx = selectedCourses[slotId].indexOf(course.id);
 
-        const index = selectedCourses[slotId].indexOf(courseId);
-        if (index > -1) {
-            // Remove from selection
-            selectedCourses[slotId].splice(index, 1);
-            courseDiv.classList.remove('selected');
+        if (idx > -1) {
+            selectedCourses[slotId].splice(idx, 1);
+            if (el) el.classList.remove('selected');
         } else {
-            // Add to selection
-            selectedCourses[slotId].push(courseId);
-            courseDiv.classList.add('selected');
+            selectedCourses[slotId].push(course.id);
+            if (el) el.classList.add('selected');
         }
 
-        renderSelectedCourseSections();
+        renderSelectedCourseSections(sortedSlotIds());
         updateHiddenFields();
     }
 
-    function renderSelectedCourseSections() {
+    function renderSelectedCourseSections(slots) {
         const container = document.getElementById('selectedCoursesContainer');
         container.innerHTML = '';
 
-        Object.entries(slotMap).forEach(([slotId, _]) => {
+        slots.forEach(slotId => {
             const slotDiv = document.createElement('div');
             slotDiv.className = 'slot-section';
-            slotDiv.id = 'slot-section-' + slotId;
 
-            const slotTitle = document.createElement('h6');
-            slotTitle.textContent = 'Slot ' + slotId;
-            slotDiv.appendChild(slotTitle);
+            const heading = document.createElement('h6');
+            heading.textContent = 'Slot ' + slotId;
+            slotDiv.appendChild(heading);
 
-            const coursesList = selectedCourses[slotId];
-            if (coursesList.length === 0) {
-                const emptyMsg = document.createElement('div');
-                emptyMsg.className = 'empty-slot-message';
-                emptyMsg.textContent = 'No courses selected yet';
-                slotDiv.appendChild(emptyMsg);
+            const list = selectedCourses[slotId] || [];
+            if (list.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'empty-slot-message';
+                empty.textContent = 'No courses selected yet.';
+                slotDiv.appendChild(empty);
             } else {
-                coursesList.forEach((courseId, index) => {
-                    courseId = String(courseId); // Ensure courseId is always a string
+                list.forEach((courseId, index) => {
                     const course = allCoursesData[courseId];
-                    if (!course) {
-                        console.error('Course data not found for:', courseId);
-                        return;
-                    }
-                    const itemDiv = document.createElement('div');
-                    itemDiv.className = 'selected-course-item';
-                    itemDiv.dataset.courseId = courseId;
+                    if (!course) return;
 
-                    itemDiv.innerHTML = `
-                        <div class="course-priority-badge">${index + 1}</div>
-                        <div class="course-details">
-                            <div class="course-code">${course.code} - ${course.name}</div>
-                        </div>
-                        <div class="course-controls">
-                            <button type="button" class="up-btn" ${index === 0 ? 'disabled' : ''} onclick="moveCourseUp(event, '${slotId}', ${index}); return false;">↑</button>
-                            <button type="button" class="down-btn" ${index === coursesList.length - 1 ? 'disabled' : ''} onclick="moveCourseDown(event, '${slotId}', ${index}); return false;">↓</button>
-                            <button type="button" class="remove-btn" onclick="removeCourse(event, '${courseId}'); return false;">✕</button>
-                        </div>
-                    `;
-                    slotDiv.appendChild(itemDiv);
+                    const row = document.createElement('div');
+                    row.className = 'selected-course-item';
+
+                    const badge = document.createElement('div');
+                    badge.className = 'course-priority-badge';
+                    badge.textContent = String(index + 1);
+
+                    const details = document.createElement('div');
+                    details.className = 'course-details';
+                    const code = document.createElement('div');
+                    code.className = 'course-code';
+                    code.textContent = course.code + ' - ' + course.name + ' (' + course.type + ')';
+                    details.appendChild(code);
+
+                    const controls = document.createElement('div');
+                    controls.className = 'course-controls';
+
+                    const upBtn = document.createElement('button');
+                    upBtn.type = 'button';
+                    upBtn.innerHTML = '&uarr;';
+                    upBtn.title = 'Move Up';
+                    upBtn.disabled = index === 0;
+                    upBtn.addEventListener('click', () => moveCourse(slotId, index, -1));
+
+                    const downBtn = document.createElement('button');
+                    downBtn.type = 'button';
+                    downBtn.innerHTML = '&darr;';
+                    downBtn.title = 'Move Down';
+                    downBtn.disabled = index === list.length - 1;
+                    downBtn.addEventListener('click', () => moveCourse(slotId, index, 1));
+
+                    const rmBtn = document.createElement('button');
+                    rmBtn.type = 'button';
+                    rmBtn.className = 'remove-btn';
+                    rmBtn.innerHTML = '&times;';
+                    rmBtn.title = 'Remove';
+                    rmBtn.addEventListener('click', () => toggleCourseSelection(courseId));
+
+                    controls.appendChild(upBtn);
+                    controls.appendChild(downBtn);
+                    controls.appendChild(rmBtn);
+
+                    row.appendChild(badge);
+                    row.appendChild(details);
+                    row.appendChild(controls);
+                    slotDiv.appendChild(row);
                 });
             }
 
             container.appendChild(slotDiv);
         });
 
-        renderSlotPriorityUI();
+        renderSlotPriorityUI(slots);
     }
 
-    function moveCourseUp(event, slotId, index) {
-        event.preventDefault();
-        if (index > 0) {
-            const temp = selectedCourses[slotId][index];
-            selectedCourses[slotId][index] = selectedCourses[slotId][index - 1];
-            selectedCourses[slotId][index - 1] = temp;
-            renderSelectedCourseSections();
-            updateHiddenFields();
-        }
-    }
-
-    function moveCourseDown(event, slotId, index) {
-        event.preventDefault();
-        if (index < selectedCourses[slotId].length - 1) {
-            const temp = selectedCourses[slotId][index];
-            selectedCourses[slotId][index] = selectedCourses[slotId][index + 1];
-            selectedCourses[slotId][index + 1] = temp;
-            renderSelectedCourseSections();
-            updateHiddenFields();
-        }
-    }
-
-    function removeCourse(event, courseId) {
-        event.preventDefault();
-        courseId = String(courseId); // Ensure courseId is always a string
-        const course = allCoursesData[courseId];
-        if (!course) {
-            console.error('Course not found:', courseId);
-            return;
-        }
-        const slotId = course.slotId;
-        const index = selectedCourses[slotId].indexOf(courseId);
-        if (index > -1) {
-            selectedCourses[slotId].splice(index, 1);
-        }
-        const courseElement = document.getElementById('course-' + courseId);
-        if (courseElement) {
-            courseElement.classList.remove('selected');
-        }
-        renderSelectedCourseSections();
+    function moveCourse(slotId, index, delta) {
+        const list = selectedCourses[slotId];
+        const target = index + delta;
+        if (target < 0 || target >= list.length) return;
+        const temp = list[index];
+        list[index] = list[target];
+        list[target] = temp;
+        renderSelectedCourseSections(sortedSlotIds());
         updateHiddenFields();
     }
 
@@ -659,226 +498,208 @@
         container.innerHTML = '';
 
         Object.entries(selectedCourses).forEach(([slotId, courseIds]) => {
-            courseIds.forEach((courseId, priority) => {
-                courseId = String(courseId); // Ensure courseId is always a string
+            courseIds.forEach((courseId, index) => {
                 const input = document.createElement('input');
                 input.type = 'hidden';
                 input.name = 'pref_' + slotId + '_' + courseId;
-                input.value = priority + 1; // Priority is 1-indexed
+                input.value = String(index + 1);
                 container.appendChild(input);
             });
         });
     }
 
-    function renderSlotPriorityUI() {
-        const availableContainer = document.getElementById('slotPriorityAvailable');
-        const selectedContainer = document.getElementById('slotPrioritySelected');
+    function isSlotEligible(slotId) {
+        return (selectedCourses[slotId] || []).length > 0;
+    }
 
-        if (!availableContainer || !selectedContainer) {
-            return;
-        }
+    function renderSlotPriorityUI(slots) {
+        const available = document.getElementById('slotPriorityAvailable');
+        const selected = document.getElementById('slotPrioritySelected');
+        available.innerHTML = '';
+        selected.innerHTML = '';
 
-        availableContainer.innerHTML = '';
-        selectedContainer.innerHTML = '';
+        const eligibleSlots = slots.filter(slotId => isSlotEligible(slotId));
 
-        const eligibleSlots = Object.keys(slotMap).filter(slotId => isSlotEligible(slotId));
-
-        // Remove ineligible slots from the priority order
         for (let i = slotPriorityOrder.length - 1; i >= 0; i--) {
             if (!eligibleSlots.includes(slotPriorityOrder[i])) {
                 slotPriorityOrder.splice(i, 1);
             }
         }
 
+        const unassigned = eligibleSlots.filter(s => !slotPriorityOrder.includes(s));
         if (eligibleSlots.length === 0) {
-            const emptyMsg = document.createElement('div');
-            emptyMsg.className = 'slot-priority-empty';
-            emptyMsg.textContent = 'Complete course preferences for a slot to assign its priority.';
-            availableContainer.appendChild(emptyMsg);
+            const msg = document.createElement('div');
+            msg.className = 'slot-priority-empty';
+            msg.textContent = 'Select at least one course in a slot above to unlock it here.';
+            available.appendChild(msg);
+        } else if (unassigned.length === 0) {
+            const msg = document.createElement('div');
+            msg.className = 'slot-priority-empty';
+            msg.textContent = 'All selected slots have been prioritized.';
+            available.appendChild(msg);
         } else {
-            eligibleSlots.forEach(slotId => {
-                if (slotPriorityOrder.includes(slotId)) {
-                    return;
-                }
-                const itemDiv = document.createElement('div');
-                itemDiv.className = 'slot-priority-item-card';
-                itemDiv.dataset.slotId = slotId;
-                itemDiv.innerHTML = `
-                    <div class="slot-priority-item-details">Slot ${slotId}</div>
-                    <div class="slot-priority-controls">
-                        <button type="button" onclick="assignSlotPriority('${slotId}'); return false;">→</button>
-                    </div>
-                `;
-                itemDiv.addEventListener('click', function(e) {
-                    if (e.target.tagName.toLowerCase() !== 'button') {
-                        assignSlotPriority(slotId);
-                    }
+            unassigned.forEach(slotId => {
+                const card = document.createElement('div');
+                card.className = 'slot-priority-item-card';
+
+                const label = document.createElement('div');
+                label.className = 'fw-semibold text-primary';
+                label.textContent = 'Slot ' + slotId + ' (' + selectedCourses[slotId].length + ' course' + (selectedCourses[slotId].length > 1 ? 's' : '') + ')';
+
+                const controls = document.createElement('div');
+                controls.className = 'slot-priority-controls';
+                const addBtn = document.createElement('button');
+                addBtn.type = 'button';
+                addBtn.innerHTML = '&rarr;';
+                addBtn.title = 'Add to Priority Order';
+                addBtn.addEventListener('click', e => {
+                    e.stopPropagation();
+                    assignSlotPriority(slotId);
                 });
-                availableContainer.appendChild(itemDiv);
+
+                controls.appendChild(addBtn);
+                card.appendChild(label);
+                card.appendChild(controls);
+                card.addEventListener('click', () => assignSlotPriority(slotId));
+                available.appendChild(card);
             });
         }
 
         if (slotPriorityOrder.length === 0) {
-            const emptyMsg = document.createElement('div');
-            emptyMsg.className = 'slot-priority-empty';
-            emptyMsg.textContent = 'No slots prioritized yet.';
-            selectedContainer.appendChild(emptyMsg);
+            const msg = document.createElement('div');
+            msg.className = 'slot-priority-empty';
+            msg.textContent = 'No slots prioritized yet.';
+            selected.appendChild(msg);
         } else {
             slotPriorityOrder.forEach((slotId, index) => {
-                const itemDiv = document.createElement('div');
-                itemDiv.className = 'selected-course-item';
-                itemDiv.dataset.slotId = slotId;
+                const row = document.createElement('div');
+                row.className = 'selected-course-item';
 
-                itemDiv.innerHTML = `
-                    <div class="course-priority-badge">${index + 1}</div>
-                    <div class="course-details">
-                        <div class="course-code">Slot ${slotId}</div>
-                    </div>
-                    <div class="slot-priority-controls">
-                        <button type="button" ${index === 0 ? 'disabled' : ''} onclick="moveSlotPriorityUp(event, ${index}); return false;">↑</button>
-                        <button type="button" ${index === slotPriorityOrder.length - 1 ? 'disabled' : ''} onclick="moveSlotPriorityDown(event, ${index}); return false;">↓</button>
-                        <button type="button" class="slot-priority-remove" onclick="removeSlotPriority(event, '${slotId}'); return false;">✕</button>
-                    </div>
-                `;
+                const badge = document.createElement('div');
+                badge.className = 'course-priority-badge';
+                badge.textContent = String(index + 1);
 
-                selectedContainer.appendChild(itemDiv);
+                const details = document.createElement('div');
+                details.className = 'course-details';
+                const label = document.createElement('div');
+                label.className = 'course-code';
+                label.textContent = 'Slot ' + slotId;
+                details.appendChild(label);
+
+                const controls = document.createElement('div');
+                controls.className = 'slot-priority-controls';
+
+                const upBtn = document.createElement('button');
+                upBtn.type = 'button';
+                upBtn.innerHTML = '&uarr;';
+                upBtn.disabled = index === 0;
+                upBtn.addEventListener('click', () => moveSlotPriority(index, -1));
+
+                const downBtn = document.createElement('button');
+                downBtn.type = 'button';
+                downBtn.innerHTML = '&darr;';
+                downBtn.disabled = index === slotPriorityOrder.length - 1;
+                downBtn.addEventListener('click', () => moveSlotPriority(index, 1));
+
+                const rmBtn = document.createElement('button');
+                rmBtn.type = 'button';
+                rmBtn.className = 'slot-priority-remove';
+                rmBtn.innerHTML = '&times;';
+                rmBtn.addEventListener('click', () => removeSlotPriority(slotId));
+
+                controls.appendChild(upBtn);
+                controls.appendChild(downBtn);
+                controls.appendChild(rmBtn);
+
+                row.appendChild(badge);
+                row.appendChild(details);
+                row.appendChild(controls);
+                selected.appendChild(row);
             });
         }
 
-        syncSlotPrioritySelects();
-    }
-
-    function isSlotEligible(slotId) {
-        const courses = slotMap[slotId] || [];
-        const selected = selectedCourses[slotId] || [];
-        return courses.length > 0 && selected.length === courses.length;
+        syncSlotPrioritySelects(slots);
     }
 
     function assignSlotPriority(slotId) {
         if (!slotPriorityOrder.includes(slotId)) {
             slotPriorityOrder.push(slotId);
-            renderSlotPriorityUI();
+            renderSlotPriorityUI(sortedSlotIds());
         }
     }
 
-    function removeSlotPriority(event, slotId) {
-        if (event) {
-            event.preventDefault();
-        }
-        const index = slotPriorityOrder.indexOf(slotId);
-        if (index > -1) {
-            slotPriorityOrder.splice(index, 1);
-            renderSlotPriorityUI();
+    function removeSlotPriority(slotId) {
+        const idx = slotPriorityOrder.indexOf(slotId);
+        if (idx > -1) {
+            slotPriorityOrder.splice(idx, 1);
+            renderSlotPriorityUI(sortedSlotIds());
         }
     }
 
-    function moveSlotPriorityUp(event, index) {
-        event.preventDefault();
-        if (index > 0) {
-            const temp = slotPriorityOrder[index - 1];
-            slotPriorityOrder[index - 1] = slotPriorityOrder[index];
-            slotPriorityOrder[index] = temp;
-            renderSlotPriorityUI();
-        }
+    function moveSlotPriority(index, delta) {
+        const target = index + delta;
+        if (target < 0 || target >= slotPriorityOrder.length) return;
+        const temp = slotPriorityOrder[index];
+        slotPriorityOrder[index] = slotPriorityOrder[target];
+        slotPriorityOrder[target] = temp;
+        renderSlotPriorityUI(sortedSlotIds());
     }
 
-    function moveSlotPriorityDown(event, index) {
-        event.preventDefault();
-        if (index < slotPriorityOrder.length - 1) {
-            const temp = slotPriorityOrder[index + 1];
-            slotPriorityOrder[index + 1] = slotPriorityOrder[index];
-            slotPriorityOrder[index] = temp;
-            renderSlotPriorityUI();
-        }
-    }
-
-    function syncSlotPrioritySelects() {
+    function syncSlotPrioritySelects(slots) {
         const container = document.getElementById('slotPriorityHiddenContainer');
-        if (!container) {
-            return;
-        }
         container.innerHTML = '';
 
-        const numSlots = Object.keys(slotMap).length;
-
-        Object.keys(slotMap).forEach(slotId => {
-            const select = document.createElement('select');
-            select.id = 'slotPriority_' + slotId;
-            select.name = 'slotPriority_' + slotId;
-            select.className = 'slot-priority-select';
-
-            const emptyOption = document.createElement('option');
-            emptyOption.value = '';
-            emptyOption.textContent = '-- Select Priority --';
-            select.appendChild(emptyOption);
-
-            for (let i = 1; i <= numSlots; i++) {
-                const option = document.createElement('option');
-                option.value = i;
-                option.textContent = i;
-                select.appendChild(option);
-            }
-
-            const orderIndex = slotPriorityOrder.indexOf(slotId);
-            if (orderIndex > -1) {
-                select.value = String(orderIndex + 1);
-            }
-
-            container.appendChild(select);
+        slots.forEach(slotId => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.id = 'slotPriority_' + slotId;
+            input.name = 'slotPriority_' + slotId;
+            const idx = slotPriorityOrder.indexOf(slotId);
+            input.value = idx > -1 ? String(idx + 1) : '';
+            container.appendChild(input);
         });
-    }
-
-    function attachEventListeners() {
-        // Event listeners already attached inline in rendered elements
     }
 
     function validateAndSubmit() {
-        let isValid = true;
-        let hasAnySelection = false;
+        const slots = sortedSlotIds();
+        updateHiddenFields();
+        syncSlotPrioritySelects(slots);
 
-        syncSlotPrioritySelects();
+        const activeSlots = slots.filter(s => (selectedCourses[s] || []).length > 0);
+        if (activeSlots.length === 0) {
+            showValidationError('Please select at least one course before submitting.');
+            return;
+        }
 
-        // Check if at least one course is selected
-        Object.entries(selectedCourses).forEach(([slotId, courseIds]) => {
-            if (courseIds.length > 0) {
-                hasAnySelection = true;
-                // Check 2: Priority must be selected for this slot
-                const priorityEl = document.getElementById('slotPriority_' + slotId);
-                if (!priorityEl.value) {
-                    alert(`Please assign a unique priority rank for Slot ${slotId}.`);
-                    isValid = false;
-                }
+        const missingPriority = activeSlots.filter(s => !document.getElementById('slotPriority_' + s).value);
+        if (missingPriority.length > 0) {
+            showValidationError('Please assign a priority to Slot ' + missingPriority.join(', Slot ') + ' in the Slot Priority Order section.');
+            return;
+        }
+
+        let totalRequired = 0;
+        let hasNegative = false;
+        document.querySelectorAll('.req-count-input').forEach(input => {
+            const val = Number(input.value === '' ? 0 : input.value);
+            if (!Number.isInteger(val) || val < 0) {
+                hasNegative = true;
+            } else {
+                totalRequired += val;
             }
         });
 
-        if (!hasAnySelection) {
-            alert('Please select at least one course.');
-            isValid = false;
+        if (hasNegative) {
+            showValidationError('Elective requirement counts must be non-negative whole numbers.');
+            return;
+        }
+        if (totalRequired <= 0) {
+            showValidationError('Please enter at least 1 required course under one or more elective types.');
+            return;
         }
 
-        // Check 3: Validate slot priorities uniqueness
-        if (isValid) {
-            const priorityValues = [];
-            Object.keys(slotMap).forEach(slotId => {
-                const priorityEl = document.getElementById('slotPriority_' + slotId);
-                if (priorityEl.value) {
-                    if (priorityValues.includes(priorityEl.value)) {
-                        alert(`Priority ${priorityEl.value} is assigned to more than one slot!`);
-                        isValid = false;
-                    }
-                    priorityValues.push(priorityEl.value);
-                }
-            });
-        }
-
-        if (isValid) {
-            document.getElementById('registrationForm').submit();
-        }
+        showValidationError('');
+        document.getElementById('registrationForm').submit();
     }
 </script>
-
-
-<!-- FOOTER -->
-<div th:replace="fragments/footer :: footer"></div>
 </body>
 </html>
